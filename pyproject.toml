@@ -19,6 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.4"]
+desktop = ["pywebview>=5"]
 
 [project.scripts]
 llmroute = "llmroute.cli:main"

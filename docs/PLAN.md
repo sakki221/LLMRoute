@@ -13,7 +13,8 @@ survey of existing routers) lives in the project's planning doc, written 2026-12
 | M3 Reliability: fallbacks, health, budgets, privacy enforcement | Done (timeouts are basic) |
 | M4 Evaluation harness (labelled prompts, replay) | Not started |
 | M5 Public v0.1: docs, Docker, demo | Not started |
-| Dashboard UI | Not started |
+| Dashboard UI (overview, models, activity, try a prompt, settings) | Done |
+| Windows app (.exe built by GitHub Actions) | Built in CI; not yet tested on Windows by a person |
 | `/v1/embeddings`, `/v1/responses`, Anthropic-format input | Not started |
 
 ## Known gaps

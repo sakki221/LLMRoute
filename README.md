@@ -6,8 +6,8 @@ already on your machine (Ollama, LM Studio, llama.cpp) or a hosted model on your
 Point any OpenAI-compatible app at `http://localhost:4000/v1`, use the model name `auto`, and
 llmroute picks where the request goes. Every answer tells you which model was used and why.
 
-> **Status: early development (v0.1 dev).** The core router works and is tested. A dashboard,
-> embeddings, semantic routing and a learned router are planned. See [docs/PLAN.md](docs/PLAN.md).
+> **Status: early development (v0.1 dev).** The core router and dashboard work and are tested.
+> Embeddings, semantic routing and a learned router are planned. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Why
 
@@ -16,6 +16,18 @@ llmroute picks where the request goes. Every answer tells you which model was us
   hosted model. If no local model can serve the request, you get an error, not a silent leak.
 - **Explainable.** `X-Route-Reason` on every response, plus `llmroute explain "your prompt"`.
 - **Your keys, your plans.** Bring API keys. See the note on subscriptions below.
+
+## Desktop app (Windows)
+
+Download `LLMRoute.exe` from the latest successful run of the **Build Windows app** workflow
+(Actions tab, then Artifacts) or from a release, and double-click it. It opens a dashboard window
+and runs the router on `http://127.0.0.1:4000/v1` while the window is open. Close the window to quit.
+
+- Your settings live in `%APPDATA%\LLMRoute\router.yaml`, with a log next to it.
+- The dashboard shows models, recent decisions with reasons, and a **Try a prompt** page.
+- Hosted API keys are read from Windows environment variables (for example `OPENAI_API_KEY`).
+  Entering keys inside the app is planned.
+- The app is not code-signed yet, so Windows SmartScreen may warn on first run.
 
 ## Quick start
 
@@ -76,7 +88,7 @@ The difficulty weights are first guesses and will be tuned with an evaluation se
 ## API
 
 `POST /v1/chat/completions`, `GET /v1/models`, `GET /health`, `GET /router/models`,
-`GET /router/decisions`. The decision log is a local SQLite file and never stores prompt text.
+`GET /router/decisions`, `GET /router/stats`, `GET /router/config`, `POST /router/explain`. The decision log is a local SQLite file and never stores prompt text.
 
 ## Development
 

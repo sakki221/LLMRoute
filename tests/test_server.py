@@ -160,3 +160,19 @@ def test_api_key_enforced(monkeypatch):
 def test_health_open(path):
     with make_client(Fake()) as c:
         assert c.get(path).json()["status"] == "ok"
+
+
+def test_dashboard_and_ui_endpoints():
+    with make_client(Fake()) as c:
+        page = c.get("/")
+        assert page.status_code == 200 and "LLMRoute" in page.text
+        assert c.get("/ui/app.js").status_code == 200
+        post(c, "What is the capital of France?")
+        st = c.get("/router/stats").json()
+        assert st["total"] == 1 and st["local_answered"] == 1
+        cfg = c.get("/router/config").json()
+        assert "keys" in cfg and "OPENAI" not in json.dumps(cfg).replace("OPENAI_API_KEY", "")
+        ex = c.post("/router/explain", json={"prompt": "hi"}).json()
+        assert ex["candidates"][0] == "ollama/llama3.1:8b"
+        priv = c.post("/router/explain", json={"prompt": "a@b.com", "local_only": True}).json()
+        assert priv["private"] and all("acme" not in x for x in priv["candidates"])

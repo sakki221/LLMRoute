@@ -47,5 +47,31 @@ class DecisionLog:
         names = [c[0] for c in cur.description]
         return [dict(zip(names, r, strict=True)) for r in cur.fetchall()]
 
+    def stats(self) -> dict[str, Any]:
+        q = self._db.execute
+        total, ok, private, fallbacks, avg_ms = q(
+            "SELECT COUNT(*), SUM(status='ok'), SUM(private), SUM(fallbacks>0), "
+            "AVG(CASE WHEN status='ok' THEN latency_ms END) FROM decisions"
+        ).fetchone()
+        by_model = dict(
+            q(
+                "SELECT chosen, COUNT(*) FROM decisions WHERE status='ok' "
+                "GROUP BY chosen ORDER BY 2 DESC"
+            ).fetchall()
+        )
+        by_tier = dict(
+            q("SELECT tier, COUNT(*) FROM decisions WHERE status='ok' GROUP BY tier").fetchall()
+        )
+        return {
+            "total": total or 0,
+            "ok": ok or 0,
+            "failed": (total or 0) - (ok or 0),
+            "private": private or 0,
+            "with_fallback": fallbacks or 0,
+            "avg_latency_ms": round(avg_ms) if avg_ms else None,
+            "by_model": by_model,
+            "by_tier": by_tier,
+        }
+
     def close(self) -> None:
         self._db.close()

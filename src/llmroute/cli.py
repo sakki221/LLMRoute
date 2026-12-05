@@ -30,6 +30,12 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_app(args: argparse.Namespace) -> int:
+    from .desktop import main as desktop_main
+
+    return desktop_main()
+
+
 async def _registry(args: argparse.Namespace) -> tuple[Registry, httpx.AsyncClient]:
     cfg = load_config(args.config)
     client = httpx.AsyncClient()
@@ -90,6 +96,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--host")
     s.add_argument("--port", type=int)
     s.set_defaults(fn=_cmd_serve)
+
+    a = sub.add_parser("app", help="run as a desktop app with the dashboard window")
+    a.set_defaults(fn=_cmd_app)
 
     m = sub.add_parser("models", help="list models the router can see")
     m.set_defaults(fn=_cmd_models)

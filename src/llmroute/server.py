@@ -7,11 +7,13 @@ import contextlib
 import os
 import time
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .config import Config
@@ -30,7 +32,11 @@ def _error(status: int, message: str, code: str = "router_error") -> JSONRespons
     )
 
 
-def create_app(config: Config | None = None, client: httpx.AsyncClient | None = None) -> FastAPI:
+def create_app(
+    config: Config | None = None,
+    client: httpx.AsyncClient | None = None,
+    config_path: str | None = None,
+) -> FastAPI:
     config = config or Config()
     state: dict[str, Any] = {}
 
@@ -131,6 +137,81 @@ def create_app(config: Config | None = None, client: httpx.AsyncClient | None = 
             return _error(401, "Invalid API key.", "unauthorized")
         return state["log"].recent(min(max(limit, 1), 500))
 
+    @app.get("/router/stats")
+    async def stats(request: Request) -> Any:
+        if not authorized(request):
+            return _error(401, "Invalid API key.", "unauthorized")
+        reg: Registry = state["registry"]
+        st = state["log"].stats()
+        local_answered = sum(
+            n for mid, n in st["by_model"].items() if mid in reg.models and reg.models[mid].local
+        )
+        st["by_model"] = dict(list(st["by_model"].items())[:8])
+        return {
+            **st,
+            "local_answered": local_answered,
+            "models": len(reg.models),
+            "local_models": sum(m.local for m in reg.models.values()),
+            "hosted_models": sum(not m.local for m in reg.models.values()),
+        }
+
+    @app.get("/router/config")
+    async def show_config(request: Request) -> Any:
+        """Settings the dashboard displays. Never includes key values."""
+        if not authorized(request):
+            return _error(401, "Invalid API key.", "unauthorized")
+        keys = sorted(
+            {m.api_key_env for m in state["registry"].models.values() if m.api_key_env}
+        )
+        return {
+            "version": __version__,
+            "config_file": config_path,
+            "prefer": config.prefer,
+            "privacy": config.privacy.model_dump(),
+            "budget": config.budget.model_dump(),
+            "tiers": config.tiers,
+            "fallback": config.fallback,
+            "rules": [r.model_dump() for r in config.rules],
+            "discovery": config.discovery.model_dump(),
+            "server": {"host": config.server.host, "port": config.server.port},
+            "keys": [{"env": k, "set": bool(os.environ.get(k))} for k in keys],
+        }
+
+    @app.post("/router/explain")
+    async def explain(request: Request) -> Any:
+        """Dry run: show where a prompt would go, without calling any model."""
+        if not authorized(request):
+            return _error(401, "Invalid API key.", "unauthorized")
+        try:
+            data = await request.json()
+            prompt = str(data["prompt"])
+        except (ValueError, KeyError, TypeError):
+            return _error(400, "Send JSON like {\"prompt\": \"...\"}.", "invalid_request")
+        prefs = Prefs(
+            prefer=data.get("prefer") or config.prefer,
+            local_only=bool(data.get("local_only")) or config.privacy.default == "local-only",
+            max_cost_usd=config.budget.max_cost_per_request_usd,
+        )
+        f = inspect_request(
+            {"messages": [{"role": "user", "content": prompt}]}, config.privacy.local_only_if
+        )
+        out: dict[str, Any] = {
+            "tier": f.tier,
+            "score": round(f.score, 2),
+            "tokens": f.tokens,
+            "private": f.private,
+            "private_reasons": sorted(set(f.private_reasons)),
+        }
+        try:
+            d = route(f, prefs, state["registry"], config, state["health"])
+        except NoRouteError as e:
+            return {**out, "error": str(e), "candidates": []}
+        return {
+            **out,
+            "reason": d.reason,
+            "candidates": [m.id for m in d.candidates[:5]],
+        }
+
     @app.post("/v1/chat/completions")
     async def chat(request: Request) -> Any:
         if not authorized(request):
@@ -221,6 +302,14 @@ def create_app(config: Config | None = None, client: httpx.AsyncClient | None = 
                 result.stream, media_type="text/event-stream", headers=route_headers
             )
         return JSONResponse(result.body, headers=route_headers)
+
+    ui_dir = Path(__file__).parent / "ui"
+    if ui_dir.is_dir():
+        app.mount("/ui", StaticFiles(directory=ui_dir), name="ui")
+
+        @app.get("/", include_in_schema=False)
+        async def index() -> FileResponse:
+            return FileResponse(ui_dir / "index.html")
 
     return app
 

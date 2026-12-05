@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLMRoute</title>
+  <link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Main">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6a4 4 0 0 1 4 4v4a4 4 0 0 0 4 4h2M4 18h6M20 6h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="18" r="1.6" fill="currentColor"/></svg>
+        <span class="brand-name">LLMRoute</span>
+      </div>
+      <nav class="nav" id="nav">
+        <a href="#/overview" data-page="overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6V11h-6zM4 20h6v-4H4zM14 7h6V4h-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          Overview
+        </a>
+        <a href="#/models" data-page="models">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          Models
+        </a>
+        <a href="#/activity" data-page="activity">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Activity
+        </a>
+        <a href="#/try" data-page="try">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l14 8-14 8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          Try a prompt
+        </a>
+        <a href="#/settings" data-page="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          Settings
+        </a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="status" id="status"><span class="dot"></span><span id="status-text">Connecting</span></div>
+        <div class="muted small" id="version"></div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <h1 id="page-title">Overview</h1>
+        <div class="endpoint" title="Point your apps at this address">
+          <span class="muted small">API address</span>
+          <code id="endpoint"></code>
+          <button class="btn btn-ghost" id="copy-endpoint" type="button">Copy</button>
+        </div>
+      </header>
+      <section id="view" class="view" aria-live="polite"></section>
+    </main>
+  </div>
+  <script src="/ui/app.js"></script>
+</body>
+</html>
