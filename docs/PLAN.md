@@ -1,0 +1,23 @@
+# Plan
+
+The full first-version plan (goals, architecture, routing strategies, milestones, risks and a
+survey of existing routers) lives in the project's planning doc, written 2026-12-05.
+
+## Status against the plan
+
+| Milestone | State |
+| --- | --- |
+| M0 Skeleton, license, CI | Done |
+| M1 Registry and local discovery (Ollama, LM Studio, llama.cpp) | Done |
+| M2 Router v0: filters, tiers, rules, reasons, decision log | Done |
+| M3 Reliability: fallbacks, health, budgets, privacy enforcement | Done (timeouts are basic) |
+| M4 Evaluation harness (labelled prompts, replay) | Not started |
+| M5 Public v0.1: docs, Docker, demo | Not started |
+| Dashboard UI | Not started |
+| `/v1/embeddings`, `/v1/responses`, Anthropic-format input | Not started |
+
+## Known gaps
+
+- Difficulty weights are untuned guesses until the evaluation harness exists.
+- Hosted models must be declared in config; they are not auto-listed.
+- Local tool-calling and vision support are guessed from model names.

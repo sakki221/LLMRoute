@@ -1,0 +1,54 @@
+# Copy to router.yaml. Every key is optional.
+# Model names below are placeholders: use the ones your account offers.
+
+prefer: local            # local | cheapest | fastest | best
+
+privacy:
+  default: allow-hosted  # or local-only
+  local_only_if: [secrets, pii]
+
+budget:
+  max_cost_per_request_usd: 0.05
+
+# Built in: openai, anthropic, openrouter (keys read from OPENAI_API_KEY,
+# ANTHROPIC_API_KEY, OPENROUTER_API_KEY). Add your own OpenAI-compatible endpoints here.
+providers:
+  - name: openai
+  # - name: mycompany
+  #   base_url: https://llm.example.com/v1
+  #   api_key_env: MYCOMPANY_KEY
+
+# Hosted models you are willing to use. Costs are USD per million tokens.
+# capability is a rough strength guess; local models are guessed from their size.
+models:
+  - id: openai/YOUR-SMALL-MODEL
+    cost_in: 0.15
+    cost_out: 0.60
+    capability: 40
+  - id: openai/YOUR-STRONG-MODEL
+    cost_in: 2.50
+    cost_out: 10.00
+    capability: 100
+    vision: true
+
+# Optional: pin tiers to models. Anything unmapped is ranked automatically.
+tiers:
+  complex: [openai/YOUR-STRONG-MODEL]
+  reasoning: [openai/YOUR-STRONG-MODEL]
+
+# Optional rules, first match wins. when: tier, tokens_over, has_code, has_images, contains
+rules:
+  - when: { tokens_over: 100000 }
+    use: [openai/YOUR-STRONG-MODEL]
+
+# Tried after the chosen models, in order.
+fallback: []
+
+discovery:
+  enabled: true
+  refresh_seconds: 60
+
+server:
+  host: 127.0.0.1
+  port: 4000
+  # api_key_env: LLMROUTE_API_KEY   # require callers to send this key

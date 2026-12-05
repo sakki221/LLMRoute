@@ -1,0 +1,92 @@
+# llmroute
+
+An open source router that sends each request to the best model for the job: a local model
+already on your machine (Ollama, LM Studio, llama.cpp) or a hosted model on your own API key.
+
+Point any OpenAI-compatible app at `http://localhost:4000/v1`, use the model name `auto`, and
+llmroute picks where the request goes. Every answer tells you which model was used and why.
+
+> **Status: early development (v0.1 dev).** The core router works and is tested. A dashboard,
+> embeddings, semantic routing and a learned router are planned. See [docs/PLAN.md](docs/PLAN.md).
+
+## Why
+
+- **Local first.** Easy questions stay on your machine and cost nothing.
+- **Private by default for sensitive text.** Secrets and personal data are never sent to a
+  hosted model. If no local model can serve the request, you get an error, not a silent leak.
+- **Explainable.** `X-Route-Reason` on every response, plus `llmroute explain "your prompt"`.
+- **Your keys, your plans.** Bring API keys. See the note on subscriptions below.
+
+## Quick start
+
+```bash
+pip install -e .            # from a clone of this repo
+ollama pull llama3.1:8b     # or any local model you like
+llmroute models             # see what was discovered
+llmroute explain "What is the capital of France?"
+llmroute serve              # http://127.0.0.1:4000/v1
+```
+
+```bash
+curl http://127.0.0.1:4000/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"auto","messages":[{"role":"user","content":"Hello!"}]}' -i
+# look for X-Route-Model and X-Route-Reason in the response headers
+```
+
+With no config file, llmroute discovers local models and uses them. To add hosted models,
+copy `router.example.yaml` to `router.yaml`, declare the models you want, and export the key
+(for example `OPENAI_API_KEY`).
+
+## Virtual models
+
+| Model name     | Meaning                                  |
+| -------------- | ---------------------------------------- |
+| `auto`         | Use your configured preference           |
+| `auto-fast`    | Prefer the quickest healthy model        |
+| `auto-best`    | Prefer the strongest model               |
+| `auto-cheap`   | Prefer the lowest cost                   |
+| `auto-private` | Local models only                        |
+
+Any real model id (such as `ollama/llama3.1:8b`) bypasses routing.
+
+Per-request controls: `X-Route-Privacy: local-only`, `X-Route-Prefer: cheapest|fastest|best|local`,
+`X-Route-Max-Cost: 0.02` (USD), or a `route` object in the body.
+
+## How a model is chosen
+
+1. **Filter.** Drop models that cannot serve the request: context too small, no vision for an
+   image, no tool support, recently failing, over budget, or hosted when the request is private.
+2. **Judge difficulty** from cheap signals (length, code, reasoning words, multi-step asks):
+   `simple`, `medium`, `complex` or `reasoning`. No model is called for this.
+3. **Pick** using your rules, then your tier mapping, then automatic ranking by preference.
+   Fallbacks are appended, and tried in order if a model errors or is too slow.
+
+The difficulty weights are first guesses and will be tuned with an evaluation set.
+
+## Limits you should know about
+
+- **Fallback happens before the first token.** Once a streamed answer has started, it cannot
+  switch models.
+- **Subscriptions are not API keys.** Consumer plans such as ChatGPT Plus or Claude Pro cannot
+  be used from third-party tools under their terms, so llmroute only supports API access.
+- **Local capability data is guessed from model names.** Declare a model in config to override.
+- Only `/v1/chat/completions` and `/v1/models` exist so far.
+
+## API
+
+`POST /v1/chat/completions`, `GET /v1/models`, `GET /health`, `GET /router/models`,
+`GET /router/decisions`. The decision log is a local SQLite file and never stores prompt text.
+
+## Development
+
+```bash
+uv venv && . .venv/bin/activate
+uv pip install -e ".[dev]"
+pytest
+ruff check .
+```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
