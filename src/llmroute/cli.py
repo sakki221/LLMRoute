@@ -1,4 +1,4 @@
-"""Command line: serve, models, explain."""
+"""Command line: serve, models, explain, lab."""
 
 from __future__ import annotations
 
@@ -86,6 +86,23 @@ def _cmd_explain(args: argparse.Namespace) -> int:
     return asyncio.run(go())
 
 
+def _cmd_lab(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    try:
+        from .lab.data import load_routerbench
+        from .lab.report import run_all
+    except ImportError as e:
+        print(f"error: the lab needs extra packages: pip install -e '.[lab]' ({e})")
+        return 2
+    print("Loading RouterBench (downloads about 100 MB the first time)...")
+    bench = load_routerbench(Path(args.data) if args.data else None)
+    print(f"{len(bench)} prompts, {len(bench.models)} models. Running experiments...")
+    run_all(bench, Path(args.out), seed=args.seed)
+    print(f"Done. See {Path(args.out) / 'summary.md'} and the pareto_*.png charts.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="llmroute", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
@@ -108,6 +125,12 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--prefer", choices=["local", "cheapest", "fastest", "best"])
     e.add_argument("--local-only", action="store_true")
     e.set_defaults(fn=_cmd_explain)
+
+    lab = sub.add_parser("lab", help="evaluate routing strategies offline on RouterBench")
+    lab.add_argument("--data", help="local routerbench .pkl or .parquet (default: download)")
+    lab.add_argument("--out", default="results", help="output folder (default: results)")
+    lab.add_argument("--seed", type=int, default=0)
+    lab.set_defaults(fn=_cmd_lab)
 
     args = p.parse_args(argv)
     try:

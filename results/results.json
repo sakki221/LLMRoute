@@ -1,0 +1,3142 @@
+[
+  {
+    "split": "random",
+    "seed": 0,
+    "n_train": 25547,
+    "n_test": 10950,
+    "test_tasks": "all (random 30%)",
+    "pair": {
+      "cheap": {
+        "router": "always gpt-3.5-turbo-1106",
+        "setting": "",
+        "quality": 0.615433789954338,
+        "cost": 0.00024313105022831047,
+        "strong_share": null
+      },
+      "strong": {
+        "router": "always gpt-4-1106-preview",
+        "setting": "",
+        "quality": 0.7780045662100457,
+        "cost": 0.003263089497716895,
+        "strong_share": null
+      },
+      "points": [
+        {
+          "router": "random mix",
+          "setting": "p=0.0",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.1",
+          "quality": 0.6320593607305937,
+          "cost": 0.0005687730593607307,
+          "strong_share": 0.10273972602739725
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.2",
+          "quality": 0.6487168949771689,
+          "cost": 0.0008742041095890411,
+          "strong_share": 0.20392694063926942
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.3",
+          "quality": 0.666228310502283,
+          "cost": 0.0011700203652968038,
+          "strong_share": 0.29963470319634705
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.4",
+          "quality": 0.6803972602739726,
+          "cost": 0.0014820606392694062,
+          "strong_share": 0.39899543378995433
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.5",
+          "quality": 0.6962602739726027,
+          "cost": 0.0017960351598173515,
+          "strong_share": 0.5008219178082192
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.6",
+          "quality": 0.7143607305936073,
+          "cost": 0.002087636803652968,
+          "strong_share": 0.6028310502283105
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.7",
+          "quality": 0.7316803652968036,
+          "cost": 0.0023896441095890408,
+          "strong_share": 0.7006392694063927
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.8",
+          "quality": 0.7444885844748859,
+          "cost": 0.002669327762557078,
+          "strong_share": 0.7986301369863014
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.9",
+          "quality": 0.7628219178082192,
+          "cost": 0.002976028767123287,
+          "strong_share": 0.9024657534246575
+        },
+        {
+          "router": "random mix",
+          "setting": "p=1.0",
+          "quality": 0.7780045662100457,
+          "cost": 0.003263089497716895,
+          "strong_share": 1.0
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "all cheap",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>6.64",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>2.19",
+          "quality": 0.6260045662100456,
+          "cost": 0.0003862435616438356,
+          "strong_share": 0.05004566210045662
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.72",
+          "quality": 0.6382876712328767,
+          "cost": 0.0005668476712328767,
+          "strong_share": 0.1
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.12",
+          "quality": 0.648255707762557,
+          "cost": 0.0007155329680365297,
+          "strong_share": 0.14968036529680365
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.04",
+          "quality": 0.658324200913242,
+          "cost": 0.0009546715068493149,
+          "strong_share": 0.19972602739726028
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.01",
+          "quality": 0.6660182648401826,
+          "cost": 0.001228361187214612,
+          "strong_share": 0.25004566210045664
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.84",
+          "quality": 0.6755022831050228,
+          "cost": 0.0013116801826484018,
+          "strong_share": 0.29963470319634705
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.30",
+          "quality": 0.6821506849315069,
+          "cost": 0.0015261671232876712,
+          "strong_share": 0.3494063926940639
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.28",
+          "quality": 0.6888858447488585,
+          "cost": 0.001837912511415525,
+          "strong_share": 0.39744292237442924
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.27",
+          "quality": 0.6937031963470319,
+          "cost": 0.002177519269406393,
+          "strong_share": 0.44922374429223744
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.26",
+          "quality": 0.6991369863013699,
+          "cost": 0.0024771434703196346,
+          "strong_share": 0.4965296803652968
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.24",
+          "quality": 0.7051187214611873,
+          "cost": 0.0027621442009132424,
+          "strong_share": 0.5497716894977169
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.16",
+          "quality": 0.7161735159817352,
+          "cost": 0.0028625050228310504,
+          "strong_share": 0.6
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.13",
+          "quality": 0.7273150684931508,
+          "cost": 0.002926935890410959,
+          "strong_share": 0.6487671232876713
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.12",
+          "quality": 0.7401004566210047,
+          "cost": 0.002983929497716895,
+          "strong_share": 0.699634703196347
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.10",
+          "quality": 0.7462191780821918,
+          "cost": 0.0030327354337899544,
+          "strong_share": 0.7487671232876713
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.09",
+          "quality": 0.7516986301369863,
+          "cost": 0.0030761943378995434,
+          "strong_share": 0.7971689497716895
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.08",
+          "quality": 0.7569954337899544,
+          "cost": 0.0031175922374429227,
+          "strong_share": 0.8478538812785388
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.07",
+          "quality": 0.76337899543379,
+          "cost": 0.003157817442922375,
+          "strong_share": 0.8997260273972603
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.05",
+          "quality": 0.7675799086757991,
+          "cost": 0.003192646575342466,
+          "strong_share": 0.9473972602739726
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.01",
+          "quality": 0.7779817351598173,
+          "cost": 0.0032624656621004565,
+          "strong_share": 0.9998173515981735
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "all strong",
+          "quality": 0.7780045662100457,
+          "cost": 0.003263089497716895,
+          "strong_share": 1.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=0",
+          "quality": 0.7778447488584475,
+          "cost": 0.0031555736986301373,
+          "strong_share": 0.9781735159817352
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1",
+          "quality": 0.7776164383561643,
+          "cost": 0.003125853150684932,
+          "strong_share": 0.9734246575342466
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1.33352",
+          "quality": 0.7776164383561643,
+          "cost": 0.0031115658447488587,
+          "strong_share": 0.9711415525114155
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1.77828",
+          "quality": 0.7775479452054794,
+          "cost": 0.0030962734246575345,
+          "strong_share": 0.9689497716894977
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=2.37137",
+          "quality": 0.777365296803653,
+          "cost": 0.0030737298630136986,
+          "strong_share": 0.9654794520547946
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=3.16228",
+          "quality": 0.7771141552511415,
+          "cost": 0.003033889497716895,
+          "strong_share": 0.9591780821917808
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=4.21697",
+          "quality": 0.7768401826484018,
+          "cost": 0.0029766775342465754,
+          "strong_share": 0.9506849315068493
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=5.62341",
+          "quality": 0.7766118721461187,
+          "cost": 0.0028889291324200915,
+          "strong_share": 0.9386301369863014
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=7.49894",
+          "quality": 0.7753333333333333,
+          "cost": 0.002734151598173516,
+          "strong_share": 0.9161643835616439
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=10",
+          "quality": 0.774351598173516,
+          "cost": 0.002503122374429224,
+          "strong_share": 0.8829223744292237
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=13.3352",
+          "quality": 0.7711552511415525,
+          "cost": 0.00219586904109589,
+          "strong_share": 0.8404566210045662
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=17.7828",
+          "quality": 0.7672511415525114,
+          "cost": 0.0017970197260273972,
+          "strong_share": 0.7851141552511416
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=23.7137",
+          "quality": 0.7627990867579908,
+          "cost": 0.001497939817351598,
+          "strong_share": 0.7357990867579909
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=31.6228",
+          "quality": 0.7581643835616438,
+          "cost": 0.0013358132420091325,
+          "strong_share": 0.6940639269406392
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=42.1697",
+          "quality": 0.7521369863013698,
+          "cost": 0.001244508401826484,
+          "strong_share": 0.6450228310502283
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=56.2341",
+          "quality": 0.7358858447488584,
+          "cost": 0.0010834754337899542,
+          "strong_share": 0.5521461187214611
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=74.9894",
+          "quality": 0.7054748858447488,
+          "cost": 0.0008092116894977168,
+          "strong_share": 0.3891324200913242
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=100",
+          "quality": 0.6630913242009133,
+          "cost": 0.0005540687671232876,
+          "strong_share": 0.2193607305936073
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=133.352",
+          "quality": 0.6438219178082192,
+          "cost": 0.0004243887671232877,
+          "strong_share": 0.11607305936073059
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=177.828",
+          "quality": 0.6322511415525114,
+          "cost": 0.0003495197260273973,
+          "strong_share": 0.06602739726027397
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=237.137",
+          "quality": 0.6199223744292237,
+          "cost": 0.00026540648401826485,
+          "strong_share": 0.02009132420091324
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=316.228",
+          "quality": 0.6169178082191781,
+          "cost": 0.00025032018264840183,
+          "strong_share": 0.007031963470319634
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=421.697",
+          "quality": 0.6161643835616438,
+          "cost": 0.0002451397260273973,
+          "strong_share": 0.002465753424657534
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=562.341",
+          "quality": 0.6157990867579909,
+          "cost": 0.00024353251141552508,
+          "strong_share": 0.0008219178082191781
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=749.894",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1000",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1333.52",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1778.28",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=2371.37",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=3162.28",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=4216.97",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=5623.41",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=7498.94",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=10000",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=13335.2",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=17782.8",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=23713.7",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=31622.8",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=42169.7",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=56234.1",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=74989.4",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=100000",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=0",
+          "quality": 0.8295433789954338,
+          "cost": 0.001062069406392694,
+          "strong_share": 0.2511415525114155
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1",
+          "quality": 0.8295433789954338,
+          "cost": 0.001062069406392694,
+          "strong_share": 0.2511415525114155
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1.33352",
+          "quality": 0.8295433789954338,
+          "cost": 0.001062069406392694,
+          "strong_share": 0.2511415525114155
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1.77828",
+          "quality": 0.8295433789954338,
+          "cost": 0.001062069406392694,
+          "strong_share": 0.2511415525114155
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=2.37137",
+          "quality": 0.8295433789954338,
+          "cost": 0.001062069406392694,
+          "strong_share": 0.2511415525114155
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=3.16228",
+          "quality": 0.8295342465753425,
+          "cost": 0.0010590617351598174,
+          "strong_share": 0.2510502283105023
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=4.21697",
+          "quality": 0.8295342465753425,
+          "cost": 0.0010590617351598174,
+          "strong_share": 0.2510502283105023
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=5.62341",
+          "quality": 0.8295342465753425,
+          "cost": 0.0010590617351598174,
+          "strong_share": 0.2510502283105023
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=7.49894",
+          "quality": 0.8295342465753425,
+          "cost": 0.0010590617351598174,
+          "strong_share": 0.2510502283105023
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=10",
+          "quality": 0.8295251141552511,
+          "cost": 0.0010579511415525114,
+          "strong_share": 0.25095890410958904
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=13.3352",
+          "quality": 0.8295251141552511,
+          "cost": 0.0010579511415525114,
+          "strong_share": 0.25095890410958904
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=17.7828",
+          "quality": 0.8293652968036529,
+          "cost": 0.0010482400913242008,
+          "strong_share": 0.25031963470319635
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=23.7137",
+          "quality": 0.8282465753424657,
+          "cost": 0.0009955366210045661,
+          "strong_share": 0.24584474885844748
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=31.6228",
+          "quality": 0.8254840182648401,
+          "cost": 0.0008947278538812785,
+          "strong_share": 0.2347945205479452
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=42.1697",
+          "quality": 0.8215890410958904,
+          "cost": 0.0007876362557077627,
+          "strong_share": 0.22146118721461186
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=56.2341",
+          "quality": 0.8160593607305936,
+          "cost": 0.0006739181735159817,
+          "strong_share": 0.20767123287671233
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=74.9894",
+          "quality": 0.8118447488584476,
+          "cost": 0.0006073624657534247,
+          "strong_share": 0.19917808219178082
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=100",
+          "quality": 0.8097077625570775,
+          "cost": 0.00058223899543379,
+          "strong_share": 0.19561643835616438
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=133.352",
+          "quality": 0.8077442922374428,
+          "cost": 0.0005650950684931508,
+          "strong_share": 0.19278538812785387
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=177.828",
+          "quality": 0.8067853881278538,
+          "cost": 0.0005586308675799087,
+          "strong_share": 0.1915068493150685
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=237.137",
+          "quality": 0.8055844748858447,
+          "cost": 0.0005530138812785388,
+          "strong_share": 0.19022831050228312
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=316.228",
+          "quality": 0.8022739726027397,
+          "cost": 0.0005413232876712329,
+          "strong_share": 0.18684931506849314
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=421.697",
+          "quality": 0.7641095890410959,
+          "cost": 0.0004429392694063927,
+          "strong_share": 0.148675799086758
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=562.341",
+          "quality": 0.7204566210045662,
+          "cost": 0.00034788557077625567,
+          "strong_share": 0.1050228310502283
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=749.894",
+          "quality": 0.70675799086758,
+          "cost": 0.00032739607305936073,
+          "strong_share": 0.091324200913242
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1000",
+          "quality": 0.6680365296803653,
+          "cost": 0.0002822582648401827,
+          "strong_share": 0.0526027397260274
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1333.52",
+          "quality": 0.639269406392694,
+          "cost": 0.00025716885844748855,
+          "strong_share": 0.023835616438356164
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1778.28",
+          "quality": 0.6267579908675799,
+          "cost": 0.00024857187214611873,
+          "strong_share": 0.01132420091324201
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=2371.37",
+          "quality": 0.6155251141552511,
+          "cost": 0.0002431676712328767,
+          "strong_share": 9.132420091324201e-05
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=3162.28",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=4216.97",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=5623.41",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=7498.94",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=10000",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=13335.2",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=17782.8",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=23713.7",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=31622.8",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=42169.7",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=56234.1",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=74989.4",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=100000",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": 0.0
+        }
+      ],
+      "summary": {
+        "random mix": {
+          "gap_recovered_at_half_budget": 0.39960115720585343,
+          "cost_for_95pct_gap_vs_strong": 1.0,
+          "strong_share_for_95pct_gap": 1.0
+        },
+        "heuristic (current llmroute)": {
+          "gap_recovered_at_half_budget": 0.4103867651602393,
+          "cost_for_95pct_gap_vs_strong": 0.9998088205619629,
+          "strong_share_for_95pct_gap": 0.9998173515981735
+        },
+        "learned (tf-idf + ridge)": {
+          "gap_recovered_at_half_budget": 0.9064685560205596,
+          "cost_for_95pct_gap_vs_strong": 0.6729417144801841,
+          "strong_share_for_95pct_gap": 0.8404566210045662
+        },
+        "oracle (upper bound)": {
+          "gap_recovered_at_half_budget": 1.3170238463050872,
+          "cost_for_95pct_gap_vs_strong": 0.16589287178607381,
+          "strong_share_for_95pct_gap": 0.18684931506849314
+        }
+      }
+    },
+    "pool": {
+      "fixed": [
+        {
+          "router": "always WizardLM/WizardLM-13B-V1.2",
+          "setting": "",
+          "quality": 0.4244566210045662,
+          "cost": 7.287224657534246e-05,
+          "strong_share": null
+        },
+        {
+          "router": "always claude-instant-v1",
+          "setting": "",
+          "quality": 0.596351598173516,
+          "cost": 0.00023212332420091325,
+          "strong_share": null
+        },
+        {
+          "router": "always claude-v1",
+          "setting": "",
+          "quality": 0.6318082191780822,
+          "cost": 0.0021373691324200915,
+          "strong_share": null
+        },
+        {
+          "router": "always claude-v2",
+          "setting": "",
+          "quality": 0.6377214611872146,
+          "cost": 0.002410675433789954,
+          "strong_share": null
+        },
+        {
+          "router": "always gpt-3.5-turbo-1106",
+          "setting": "",
+          "quality": 0.615433789954338,
+          "cost": 0.00024313105022831047,
+          "strong_share": null
+        },
+        {
+          "router": "always gpt-4-1106-preview",
+          "setting": "",
+          "quality": 0.7780045662100457,
+          "cost": 0.003263089497716895,
+          "strong_share": null
+        },
+        {
+          "router": "always meta/code-llama-instruct-34b-chat",
+          "setting": "",
+          "quality": 0.20187671232876714,
+          "cost": 0.000172222321826484,
+          "strong_share": null
+        },
+        {
+          "router": "always meta/llama-2-70b-chat",
+          "setting": "",
+          "quality": 0.3329634703196347,
+          "cost": 0.00020317208219178083,
+          "strong_share": null
+        },
+        {
+          "router": "always mistralai/mistral-7b-chat",
+          "setting": "",
+          "quality": 0.2990182648401826,
+          "cost": 4.623632876712328e-05,
+          "strong_share": null
+        },
+        {
+          "router": "always mistralai/mixtral-8x7b-chat",
+          "setting": "",
+          "quality": 0.540972602739726,
+          "cost": 0.00013426350684931507,
+          "strong_share": null
+        },
+        {
+          "router": "always zero-one-ai/Yi-34B-Chat",
+          "setting": "",
+          "quality": 0.6489223744292237,
+          "cost": 0.00018491514155251137,
+          "strong_share": null
+        }
+      ],
+      "points": [
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=0",
+          "quality": 0.7819543378995434,
+          "cost": 0.0027234390593607305,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1",
+          "quality": 0.781337899543379,
+          "cost": 0.0026723712420091326,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1.33352",
+          "quality": 0.7817488584474885,
+          "cost": 0.0026561013607305935,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1.77828",
+          "quality": 0.7814292237442922,
+          "cost": 0.0026323159543379,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=2.37137",
+          "quality": 0.7809041095890411,
+          "cost": 0.002604474127853882,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=3.16228",
+          "quality": 0.7809041095890411,
+          "cost": 0.0025592914977168946,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=4.21697",
+          "quality": 0.7809041095890411,
+          "cost": 0.0024880866210045664,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=5.62341",
+          "quality": 0.7804474885844749,
+          "cost": 0.002379802712328767,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=7.49894",
+          "quality": 0.7791232876712328,
+          "cost": 0.002215153214611872,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=10",
+          "quality": 0.7782100456621004,
+          "cost": 0.0019793830593607307,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=13.3352",
+          "quality": 0.775538812785388,
+          "cost": 0.00165324398173516,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=17.7828",
+          "quality": 0.771634703196347,
+          "cost": 0.0013127935342465754,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=23.7137",
+          "quality": 0.7667488584474885,
+          "cost": 0.001056146283105023,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=31.6228",
+          "quality": 0.7607351598173515,
+          "cost": 0.000896062091324201,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=42.1697",
+          "quality": 0.7508493150684931,
+          "cost": 0.0007763446118721461,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=56.2341",
+          "quality": 0.7375433789954339,
+          "cost": 0.000653254450045662,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=74.9894",
+          "quality": 0.7228127853881279,
+          "cost": 0.0005242158473059361,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=100",
+          "quality": 0.708054794520548,
+          "cost": 0.00038727073315068496,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=133.352",
+          "quality": 0.6927123287671233,
+          "cost": 0.0003027522491324201,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=177.828",
+          "quality": 0.6863287671232877,
+          "cost": 0.0002637726326940639,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=237.137",
+          "quality": 0.6851141552511415,
+          "cost": 0.00023381625826484018,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=316.228",
+          "quality": 0.6839771689497717,
+          "cost": 0.00022115050484018266,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=421.697",
+          "quality": 0.678945205479452,
+          "cost": 0.00020469437698630136,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=562.341",
+          "quality": 0.6694931506849315,
+          "cost": 0.00017063116237442922,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=749.894",
+          "quality": 0.6585342465753424,
+          "cost": 0.00013903766465753423,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1000",
+          "quality": 0.6527808219178082,
+          "cost": 0.00012953504365296803,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1333.52",
+          "quality": 0.6490593607305936,
+          "cost": 0.0001250380573515982,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1778.28",
+          "quality": 0.6348584474885844,
+          "cost": 0.00011855405735159818,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=2371.37",
+          "quality": 0.601054794520548,
+          "cost": 0.00010582698885844749,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=3162.28",
+          "quality": 0.5079680365296804,
+          "cost": 7.838081534246575e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=4216.97",
+          "quality": 0.45351141552511415,
+          "cost": 6.358832438356164e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=5623.41",
+          "quality": 0.42291780821917807,
+          "cost": 5.823418739726028e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=7498.94",
+          "quality": 0.39385844748858445,
+          "cost": 5.412620347031963e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=10000",
+          "quality": 0.3728310502283105,
+          "cost": 5.124004894977169e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=13335.2",
+          "quality": 0.3500091324200913,
+          "cost": 4.8896988858447485e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=17782.8",
+          "quality": 0.33037442922374427,
+          "cost": 4.734982648401827e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=23713.7",
+          "quality": 0.31703196347031964,
+          "cost": 4.679979908675799e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=31622.8",
+          "quality": 0.3058447488584475,
+          "cost": 4.6448356164383556e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=42169.7",
+          "quality": 0.300296803652968,
+          "cost": 4.626092237442922e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=56234.1",
+          "quality": 0.2990182648401826,
+          "cost": 4.623632876712328e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=74989.4",
+          "quality": 0.2990182648401826,
+          "cost": 4.623632876712328e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=100000",
+          "quality": 0.2990182648401826,
+          "cost": 4.623632876712328e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=0",
+          "quality": 0.9123150684931507,
+          "cost": 0.00023622955397260273,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1",
+          "quality": 0.9123150684931507,
+          "cost": 0.00023622955397260273,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1.33352",
+          "quality": 0.9123150684931507,
+          "cost": 0.00023622955397260273,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1.77828",
+          "quality": 0.9123150684931507,
+          "cost": 0.00023622955397260273,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=2.37137",
+          "quality": 0.9123150684931507,
+          "cost": 0.00023622955397260273,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=3.16228",
+          "quality": 0.9123150684931507,
+          "cost": 0.00023622955397260273,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=4.21697",
+          "quality": 0.9123150684931507,
+          "cost": 0.00023622955397260273,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=5.62341",
+          "quality": 0.9123150684931507,
+          "cost": 0.00023622955397260273,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=7.49894",
+          "quality": 0.9123150684931507,
+          "cost": 0.00023622955397260273,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=10",
+          "quality": 0.9123059360730593,
+          "cost": 0.00023511896036529682,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=13.3352",
+          "quality": 0.9123059360730593,
+          "cost": 0.00023511896036529682,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=17.7828",
+          "quality": 0.9123059360730593,
+          "cost": 0.00023511896036529682,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=23.7137",
+          "quality": 0.9121689497716895,
+          "cost": 0.00022850389187214617,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=31.6228",
+          "quality": 0.911986301369863,
+          "cost": 0.00022178566356164387,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=42.1697",
+          "quality": 0.9114611872146119,
+          "cost": 0.00020794146264840185,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=56.2341",
+          "quality": 0.9106164383561643,
+          "cost": 0.00019026669552511414,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=74.9894",
+          "quality": 0.9096392694063926,
+          "cost": 0.00017496764529680367,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=100",
+          "quality": 0.9088858447488584,
+          "cost": 0.0001663151514155251,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=133.352",
+          "quality": 0.9082922374429223,
+          "cost": 0.00016114907835616438,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=177.828",
+          "quality": 0.9077671232876712,
+          "cost": 0.00015761312401826484,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=237.137",
+          "quality": 0.9073881278538812,
+          "cost": 0.00015567464,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=316.228",
+          "quality": 0.9068219178082192,
+          "cost": 0.000153710840913242,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=421.697",
+          "quality": 0.9036164383561645,
+          "cost": 0.00014508491397260276,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=562.341",
+          "quality": 0.8988447488584476,
+          "cost": 0.00013538585461187215,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=749.894",
+          "quality": 0.891634703196347,
+          "cost": 0.0001247625212785388,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1000",
+          "quality": 0.880054794520548,
+          "cost": 0.00011145798648401825,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1333.52",
+          "quality": 0.8666301369863014,
+          "cost": 9.97328898630137e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1778.28",
+          "quality": 0.856013698630137,
+          "cost": 9.282136876712328e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=2371.37",
+          "quality": 0.849283105022831,
+          "cost": 8.950842301369862e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=3162.28",
+          "quality": 0.8385296803652967,
+          "cost": 8.559670575342467e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=4216.97",
+          "quality": 0.8283561643835616,
+          "cost": 8.280078210045663e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=5623.41",
+          "quality": 0.8071004566210046,
+          "cost": 7.859973187214612e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=7498.94",
+          "quality": 0.7076027397260274,
+          "cost": 6.318925223744292e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=10000",
+          "quality": 0.6626027397260273,
+          "cost": 5.798401972602739e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=13335.2",
+          "quality": 0.6176027397260274,
+          "cost": 5.405844127853882e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=17782.8",
+          "quality": 0.5782420091324201,
+          "cost": 5.1514366392694066e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=23713.7",
+          "quality": 0.5281506849315069,
+          "cost": 4.907632146118722e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=31622.8",
+          "quality": 0.48468036529680364,
+          "cost": 4.7495791780821915e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=42169.7",
+          "quality": 0.45045662100456624,
+          "cost": 4.6526999086758e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=56234.1",
+          "quality": 0.4404109589041096,
+          "cost": 4.6316295890410963e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=74989.4",
+          "quality": 0.42121004566210046,
+          "cost": 4.603315433789955e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=100000",
+          "quality": 0.3756164383561644,
+          "cost": 4.551434155251142e-05,
+          "strong_share": null
+        }
+      ],
+      "summary": {
+        "best_single_model": "always gpt-4-1106-preview",
+        "fixed_frontier": [
+          "always mistralai/mistral-7b-chat",
+          "always WizardLM/WizardLM-13B-V1.2",
+          "always mistralai/mixtral-8x7b-chat",
+          "always zero-one-ai/Yi-34B-Chat",
+          "always gpt-4-1106-preview"
+        ],
+        "learned (tf-idf + ridge)": {
+          "best_quality": 0.7819543378995434,
+          "best_quality_cost_vs_strong": 0.8346197863301804,
+          "cost_to_match_strong_vs_strong": 0.6065978456139978,
+          "cost_for_95pct_strong_vs_strong": 0.23791704530793156
+        },
+        "oracle (upper bound)": {
+          "best_quality": 0.9123150684931507,
+          "best_quality_cost_vs_strong": 0.07239444524518462,
+          "cost_to_match_strong_vs_strong": 0.024087519489471697,
+          "cost_for_95pct_strong_vs_strong": 0.024087519489471697
+        }
+      }
+    }
+  },
+  {
+    "split": "task",
+    "seed": 0,
+    "n_train": 23600,
+    "n_test": 12897,
+    "test_tasks": [
+      "abstract2title",
+      "arc",
+      "bias_detection",
+      "chinese",
+      "hellaswag",
+      "mtbench",
+      "mtbench-math"
+    ],
+    "pair": {
+      "cheap": {
+        "router": "always gpt-3.5-turbo-1106",
+        "setting": "",
+        "quality": 0.6005117469178879,
+        "cost": 0.00020324587113282157,
+        "strong_share": null
+      },
+      "strong": {
+        "router": "always gpt-4-1106-preview",
+        "setting": "",
+        "quality": 0.8244475459409165,
+        "cost": 0.0023250911064588665,
+        "strong_share": null
+      },
+      "points": [
+        {
+          "router": "random mix",
+          "setting": "p=0.0",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.1",
+          "quality": 0.624086996976041,
+          "cost": 0.0004211906644956191,
+          "strong_share": 0.10265953322478095
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.2",
+          "quality": 0.6470109327750639,
+          "cost": 0.0006269261843839652,
+          "strong_share": 0.20128712103589982
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.3",
+          "quality": 0.6682135380321006,
+          "cost": 0.000830194618903621,
+          "strong_share": 0.2972008994339769
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.4",
+          "quality": 0.6902457935954098,
+          "cost": 0.0010458163914088547,
+          "strong_share": 0.3966813987749089
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.5",
+          "quality": 0.7136465844770101,
+          "cost": 0.0012834670853686904,
+          "strong_share": 0.4987981701170815
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.6",
+          "quality": 0.7356982243932697,
+          "cost": 0.001499975110490812,
+          "strong_share": 0.6001395673412422
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.7",
+          "quality": 0.7591222764984105,
+          "cost": 0.0017035505156237883,
+          "strong_share": 0.699154842211367
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.8",
+          "quality": 0.7807086919438628,
+          "cost": 0.0019119340931999691,
+          "strong_share": 0.7969295184926727
+        },
+        {
+          "router": "random mix",
+          "setting": "p=0.9",
+          "quality": 0.8027215631542219,
+          "cost": 0.002120381871753121,
+          "strong_share": 0.9015274870124835
+        },
+        {
+          "router": "random mix",
+          "setting": "p=1.0",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250911064588665,
+          "strong_share": 1.0
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "all cheap",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>6.32",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>2.53",
+          "quality": 0.6141040552066372,
+          "cost": 0.000324038613631077,
+          "strong_share": 0.05001163061177018
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.84",
+          "quality": 0.6266806234007909,
+          "cost": 0.00043358726835698223,
+          "strong_share": 0.09986818639993797
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.76",
+          "quality": 0.6419554935256261,
+          "cost": 0.0005696599984492517,
+          "strong_share": 0.14980227959990697
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.62",
+          "quality": 0.652733193765992,
+          "cost": 0.0006608884236644181,
+          "strong_share": 0.19981391021167713
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.08",
+          "quality": 0.6645964177715747,
+          "cost": 0.0007901708149181981,
+          "strong_share": 0.24982554082344732
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.04",
+          "quality": 0.6778708226719392,
+          "cost": 0.000977627975498178,
+          "strong_share": 0.2999922462588199
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>1.02",
+          "quality": 0.6915949445607505,
+          "cost": 0.0011432485849422345,
+          "strong_share": 0.34992633945878887
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.99",
+          "quality": 0.7082654880980073,
+          "cost": 0.0012560449716988449,
+          "strong_share": 0.3990850585407459
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.87",
+          "quality": 0.7193610917267582,
+          "cost": 0.0013411904318833838,
+          "strong_share": 0.44917422656431727
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.36",
+          "quality": 0.723059626269675,
+          "cost": 0.0014011039001318136,
+          "strong_share": 0.4997286190586958
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.30",
+          "quality": 0.7360859114522756,
+          "cost": 0.0015354048228270142,
+          "strong_share": 0.5498177870822671
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.27",
+          "quality": 0.7505078700472978,
+          "cost": 0.0016584788710552842,
+          "strong_share": 0.5998294176940374
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.25",
+          "quality": 0.7691168488795843,
+          "cost": 0.0017732784368457782,
+          "strong_share": 0.649608436070404
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.22",
+          "quality": 0.7860975420640458,
+          "cost": 0.0018826918663255021,
+          "strong_share": 0.6994649918585718
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.13",
+          "quality": 0.7950376056447236,
+          "cost": 0.001954206404590215,
+          "strong_share": 0.7448243777622703
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.11",
+          "quality": 0.8052725440024813,
+          "cost": 0.002012313483755912,
+          "strong_share": 0.7994882530821121
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.10",
+          "quality": 0.8107389315344654,
+          "cost": 0.002066170349693727,
+          "strong_share": 0.8484143599286655
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.08",
+          "quality": 0.8143831898891215,
+          "cost": 0.0021082130728076296,
+          "strong_share": 0.8968752423044118
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.06",
+          "quality": 0.8181282468791191,
+          "cost": 0.002161888423664418,
+          "strong_share": 0.9496006823292239
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "score>0.00",
+          "quality": 0.8244475459409165,
+          "cost": 0.002325042102814608,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "heuristic (current llmroute)",
+          "setting": "all strong",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250911064588665,
+          "strong_share": 1.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=0",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1.33352",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1.77828",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=2.37137",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=3.16228",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=4.21697",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=5.62341",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=7.49894",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": 0.9999224625881988
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=10",
+          "quality": 0.8243700085291152,
+          "cost": 0.0023242455609831744,
+          "strong_share": 0.9997673877645964
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=13.3352",
+          "quality": 0.8238272466465069,
+          "cost": 0.0023189175001938436,
+          "strong_share": 0.9979840272931689
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=17.7828",
+          "quality": 0.8221214235868807,
+          "cost": 0.0022825693572148566,
+          "strong_share": 0.98960998681864
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=23.7137",
+          "quality": 0.812731643017756,
+          "cost": 0.002061012328448476,
+          "strong_share": 0.9402186555012794
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=31.6228",
+          "quality": 0.7780724199426222,
+          "cost": 0.001735296347987904,
+          "strong_share": 0.8165464836783748
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=42.1697",
+          "quality": 0.6998139102116772,
+          "cost": 0.001165349926339459,
+          "strong_share": 0.5763355819182756
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=56.2341",
+          "quality": 0.6496549585174847,
+          "cost": 0.0008214353725672636,
+          "strong_share": 0.41273164301775606
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=74.9894",
+          "quality": 0.6369388229820889,
+          "cost": 0.0006916499961231293,
+          "strong_share": 0.3237186942699853
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=100",
+          "quality": 0.6194851515856401,
+          "cost": 0.0005262930138791968,
+          "strong_share": 0.17569977514150578
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=133.352",
+          "quality": 0.6095603628750872,
+          "cost": 0.0003997778553151896,
+          "strong_share": 0.07792509886020005
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=177.828",
+          "quality": 0.6053966038613631,
+          "cost": 0.00034091501899666596,
+          "strong_share": 0.036830270605567185
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=237.137",
+          "quality": 0.6040009304489417,
+          "cost": 0.0003242469566565868,
+          "strong_share": 0.026517794836008374
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=316.228",
+          "quality": 0.6034271536016127,
+          "cost": 0.0003120537334263782,
+          "strong_share": 0.024424284717376135
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=421.697",
+          "quality": 0.6021090176009924,
+          "cost": 0.000272416143289137,
+          "strong_share": 0.016127781654648368
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=562.341",
+          "quality": 0.6014887183065829,
+          "cost": 0.0002259427773900907,
+          "strong_share": 0.006590680003101496
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=749.894",
+          "quality": 0.6011320462122974,
+          "cost": 0.00021101480964565405,
+          "strong_share": 0.002713809413041793
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1000",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1333.52",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1778.28",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=2371.37",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=3162.28",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=4216.97",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=5623.41",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=7498.94",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=10000",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=13335.2",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=17782.8",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=23713.7",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=31622.8",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=42169.7",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=56234.1",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=74989.4",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=100000",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=0",
+          "quality": 0.8814801891912849,
+          "cost": 0.0008456379778243004,
+          "strong_share": 0.28246879119175
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1",
+          "quality": 0.8814801891912849,
+          "cost": 0.0008456379778243004,
+          "strong_share": 0.28246879119175
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1.33352",
+          "quality": 0.8814801891912849,
+          "cost": 0.0008456379778243004,
+          "strong_share": 0.28246879119175
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1.77828",
+          "quality": 0.8814801891912849,
+          "cost": 0.0008456379778243004,
+          "strong_share": 0.28246879119175
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=2.37137",
+          "quality": 0.8814724354501047,
+          "cost": 0.0008418356982243933,
+          "strong_share": 0.28239125377994884
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=3.16228",
+          "quality": 0.8814414204853842,
+          "cost": 0.0008300806389082733,
+          "strong_share": 0.28208110413274406
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=4.21697",
+          "quality": 0.881425913003024,
+          "cost": 0.0008259045514460728,
+          "strong_share": 0.2819260293091417
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=5.62341",
+          "quality": 0.8813871442971234,
+          "cost": 0.0008180171357680081,
+          "strong_share": 0.2816934170737381
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=7.49894",
+          "quality": 0.8813483755912228,
+          "cost": 0.0008123427153601613,
+          "strong_share": 0.2815383422501357
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=10",
+          "quality": 0.8813096068853221,
+          "cost": 0.0008077487787857642,
+          "strong_share": 0.2813057300147321
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=13.3352",
+          "quality": 0.8813096068853221,
+          "cost": 0.0008077487787857642,
+          "strong_share": 0.2813057300147321
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=17.7828",
+          "quality": 0.881301853144142,
+          "cost": 0.0008072738621384819,
+          "strong_share": 0.2812281926029309
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=23.7137",
+          "quality": 0.8812940994029619,
+          "cost": 0.0008069221524385516,
+          "strong_share": 0.2811506551911297
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=31.6228",
+          "quality": 0.8812398232147011,
+          "cost": 0.000804789796076607,
+          "strong_share": 0.2809955803675273
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=42.1697",
+          "quality": 0.8811235170969993,
+          "cost": 0.0008019620066682174,
+          "strong_share": 0.2808405055439249
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=56.2341",
+          "quality": 0.8809529347910366,
+          "cost": 0.0007980755214390944,
+          "strong_share": 0.28060789330852137
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=74.9894",
+          "quality": 0.8807552143909436,
+          "cost": 0.0007949191284794913,
+          "strong_share": 0.2802977436613166
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=100",
+          "quality": 0.8798635341552299,
+          "cost": 0.0007852319919361093,
+          "strong_share": 0.27936729471970223
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=133.352",
+          "quality": 0.8778475614483989,
+          "cost": 0.0007676890749786772,
+          "strong_share": 0.2773513220128712
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=177.828",
+          "quality": 0.876684500271381,
+          "cost": 0.0007596429402186556,
+          "strong_share": 0.2761882608358533
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=237.137",
+          "quality": 0.8761494921299527,
+          "cost": 0.0007569750329534001,
+          "strong_share": 0.2756454989532449
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=316.228",
+          "quality": 0.8761494921299527,
+          "cost": 0.0007569750329534001,
+          "strong_share": 0.2756454989532449
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=421.697",
+          "quality": 0.780786229355664,
+          "cost": 0.0005143197642862681,
+          "strong_share": 0.18027448243777622
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=562.341",
+          "quality": 0.671691090951384,
+          "cost": 0.0002760654415755602,
+          "strong_share": 0.07117934403349616
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=749.894",
+          "quality": 0.6649453361246801,
+          "cost": 0.0002659174226564317,
+          "strong_share": 0.06443358920679228
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1000",
+          "quality": 0.6315267116383655,
+          "cost": 0.000228921997363728,
+          "strong_share": 0.03101496472047763
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1333.52",
+          "quality": 0.6074125765681941,
+          "cost": 0.00020754090098472512,
+          "strong_share": 0.006900829650306273
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1778.28",
+          "quality": 0.6019849577421106,
+          "cost": 0.00020397898736140184,
+          "strong_share": 0.0014732108242226875
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=2371.37",
+          "quality": 0.6006668217414903,
+          "cost": 0.00020330836628673337,
+          "strong_share": 0.00015507482360238814
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=3162.28",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=4216.97",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=5623.41",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=7498.94",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=10000",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=13335.2",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=17782.8",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=23713.7",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=31622.8",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=42169.7",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=56234.1",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=74989.4",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=100000",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": 0.0
+        }
+      ],
+      "summary": {
+        "random mix": {
+          "gap_recovered_at_half_budget": 0.40071327170111853,
+          "cost_for_95pct_gap_vs_strong": 1.0,
+          "strong_share_for_95pct_gap": 1.0
+        },
+        "heuristic (current llmroute)": {
+          "gap_recovered_at_half_budget": 0.481181399536027,
+          "cost_for_95pct_gap_vs_strong": 0.9067227804326584,
+          "strong_share_for_95pct_gap": 0.8968752423044118
+        },
+        "learned (tf-idf + ridge)": {
+          "gap_recovered_at_half_budget": 0.44344032408850115,
+          "cost_for_95pct_gap_vs_strong": 0.9817117922278878,
+          "strong_share_for_95pct_gap": 0.98960998681864
+        },
+        "oracle (upper bound)": {
+          "gap_recovered_at_half_budget": 1.254683009591081,
+          "cost_for_95pct_gap_vs_strong": 0.3255679017697846,
+          "strong_share_for_95pct_gap": 0.2756454989532449
+        }
+      }
+    },
+    "pool": {
+      "fixed": [
+        {
+          "router": "always WizardLM/WizardLM-13B-V1.2",
+          "setting": "",
+          "quality": 0.3616810110878499,
+          "cost": 6.059892998371714e-05,
+          "strong_share": null
+        },
+        {
+          "router": "always claude-instant-v1",
+          "setting": "",
+          "quality": 0.5797123362022176,
+          "cost": 0.00016705795146158023,
+          "strong_share": null
+        },
+        {
+          "router": "always claude-v1",
+          "setting": "",
+          "quality": 0.5875552454059083,
+          "cost": 0.001698128246879119,
+          "strong_share": null
+        },
+        {
+          "router": "always claude-v2",
+          "setting": "",
+          "quality": 0.625393502364891,
+          "cost": 0.0017435322943320153,
+          "strong_share": null
+        },
+        {
+          "router": "always gpt-3.5-turbo-1106",
+          "setting": "",
+          "quality": 0.6005117469178879,
+          "cost": 0.00020324587113282157,
+          "strong_share": null
+        },
+        {
+          "router": "always gpt-4-1106-preview",
+          "setting": "",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250911064588665,
+          "strong_share": null
+        },
+        {
+          "router": "always meta/code-llama-instruct-34b-chat",
+          "setting": "",
+          "quality": 0.22930138791967125,
+          "cost": 0.00015589519299061795,
+          "strong_share": null
+        },
+        {
+          "router": "always meta/llama-2-70b-chat",
+          "setting": "",
+          "quality": 0.5212685120570676,
+          "cost": 0.00018517592463363576,
+          "strong_share": null
+        },
+        {
+          "router": "always mistralai/mistral-7b-chat",
+          "setting": "",
+          "quality": 0.26983019306815537,
+          "cost": 4.017486237109406e-05,
+          "strong_share": null
+        },
+        {
+          "router": "always mistralai/mixtral-8x7b-chat",
+          "setting": "",
+          "quality": 0.4630030239590603,
+          "cost": 0.00012093589206792277,
+          "strong_share": null
+        },
+        {
+          "router": "always zero-one-ai/Yi-34B-Chat",
+          "setting": "",
+          "quality": 0.7051407304024192,
+          "cost": 0.00016032875862603704,
+          "strong_share": null
+        }
+      ],
+      "points": [
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=0",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023250393114677835,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1.33352",
+          "quality": 0.8244475459409165,
+          "cost": 0.002324749026905482,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1.77828",
+          "quality": 0.8244475459409165,
+          "cost": 0.002324749026905482,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=2.37137",
+          "quality": 0.8244475459409165,
+          "cost": 0.002324749026905482,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=3.16228",
+          "quality": 0.8244475459409165,
+          "cost": 0.002324424982554082,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=4.21697",
+          "quality": 0.8244475459409165,
+          "cost": 0.002324424982554082,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=5.62341",
+          "quality": 0.8244475459409165,
+          "cost": 0.0023241373807862294,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=7.49894",
+          "quality": 0.8242924711173141,
+          "cost": 0.0023208435605179497,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=10",
+          "quality": 0.8240598588819105,
+          "cost": 0.002315987376909359,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=13.3352",
+          "quality": 0.823051872528495,
+          "cost": 0.0022963850352795225,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=17.7828",
+          "quality": 0.8190199271148328,
+          "cost": 0.0022097455222144687,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=23.7137",
+          "quality": 0.8033496161898115,
+          "cost": 0.0018877233775296581,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=31.6228",
+          "quality": 0.7562844072264867,
+          "cost": 0.0013954280530355898,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=42.1697",
+          "quality": 0.6965728463983872,
+          "cost": 0.0008857975343103048,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=56.2341",
+          "quality": 0.6708071644568504,
+          "cost": 0.0006835805226021556,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=74.9894",
+          "quality": 0.6447778553151896,
+          "cost": 0.00054301386368923,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=100",
+          "quality": 0.6105683492285028,
+          "cost": 0.0003769230828874932,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=133.352",
+          "quality": 0.5997131115763356,
+          "cost": 0.0003095918430642785,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=177.828",
+          "quality": 0.5919128479491355,
+          "cost": 0.00027582837093897804,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=237.137",
+          "quality": 0.5800186089788323,
+          "cost": 0.00026240717221059164,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=316.228",
+          "quality": 0.5614251376289059,
+          "cost": 0.0002493586492982864,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=421.697",
+          "quality": 0.5377529658060014,
+          "cost": 0.00016334628208110414,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=562.341",
+          "quality": 0.5095371016515469,
+          "cost": 0.0001440011708149182,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=749.894",
+          "quality": 0.4838528339924013,
+          "cost": 0.00013846750407071413,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1000",
+          "quality": 0.46319686748856326,
+          "cost": 0.00012654886407691712,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1333.52",
+          "quality": 0.4594285492750252,
+          "cost": 0.00011965921532139257,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=1778.28",
+          "quality": 0.447076839575095,
+          "cost": 0.00010418118942389704,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=2371.37",
+          "quality": 0.4163410095371017,
+          "cost": 7.831042878188725e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=3162.28",
+          "quality": 0.38976118477165234,
+          "cost": 6.309754981778708e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=4216.97",
+          "quality": 0.3448825308211212,
+          "cost": 5.18685663332558e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=5623.41",
+          "quality": 0.31738001085523765,
+          "cost": 4.596660463673723e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=7498.94",
+          "quality": 0.2974141273164302,
+          "cost": 4.4006962859579745e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=10000",
+          "quality": 0.2848995890517175,
+          "cost": 4.278175544700319e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=13335.2",
+          "quality": 0.2764790261301078,
+          "cost": 4.1276591455377224e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=17782.8",
+          "quality": 0.27188105761029696,
+          "cost": 4.091803520198497e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=23713.7",
+          "quality": 0.2706133209273474,
+          "cost": 4.066327052802978e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=31622.8",
+          "quality": 0.26983019306815537,
+          "cost": 4.059588276343336e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=42169.7",
+          "quality": 0.26983019306815537,
+          "cost": 4.018198030549741e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=56234.1",
+          "quality": 0.2697526556563542,
+          "cost": 4.01530433434132e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=74989.4",
+          "quality": 0.2697526556563542,
+          "cost": 4.020303946654261e-05,
+          "strong_share": null
+        },
+        {
+          "router": "learned (tf-idf + ridge)",
+          "setting": "lam=100000",
+          "quality": 0.26983019306815537,
+          "cost": 4.023565170194619e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=0",
+          "quality": 0.9518492672714585,
+          "cost": 0.00017612982740172135,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1",
+          "quality": 0.9518492672714585,
+          "cost": 0.00017612982740172135,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1.33352",
+          "quality": 0.9518492672714585,
+          "cost": 0.00017612982740172135,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1.77828",
+          "quality": 0.9518492672714585,
+          "cost": 0.00017612982740172135,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=2.37137",
+          "quality": 0.9518492672714585,
+          "cost": 0.00017612982740172135,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=3.16228",
+          "quality": 0.9518415135302783,
+          "cost": 0.00017295423617895634,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=4.21697",
+          "quality": 0.9518415135302783,
+          "cost": 0.00017295423617895634,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=5.62341",
+          "quality": 0.9518337597890982,
+          "cost": 0.00017140860541211135,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=7.49894",
+          "quality": 0.9518337597890982,
+          "cost": 0.00017140860541211135,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=10",
+          "quality": 0.9518260060479182,
+          "cost": 0.000170465672947197,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=13.3352",
+          "quality": 0.9518260060479182,
+          "cost": 0.000170465672947197,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=17.7828",
+          "quality": 0.9518260060479182,
+          "cost": 0.000170465672947197,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=23.7137",
+          "quality": 0.9518027448243778,
+          "cost": 0.00016927914894936805,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=31.6228",
+          "quality": 0.9518027448243778,
+          "cost": 0.00016927914894936805,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=42.1697",
+          "quality": 0.9516864387066759,
+          "cost": 0.00016622508986586027,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=56.2341",
+          "quality": 0.9516864387066759,
+          "cost": 0.00016622508986586027,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=74.9894",
+          "quality": 0.9515933938125146,
+          "cost": 0.00016486321501124292,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=100",
+          "quality": 0.9510894006358068,
+          "cost": 0.00015944669954252928,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=133.352",
+          "quality": 0.9508567884004032,
+          "cost": 0.00015756340885477246,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=177.828",
+          "quality": 0.9505466387531984,
+          "cost": 0.00015545957075288827,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=237.137",
+          "quality": 0.950069783670621,
+          "cost": 0.00015303712367217183,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=316.228",
+          "quality": 0.9493797007055904,
+          "cost": 0.00015061674684035045,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=421.697",
+          "quality": 0.9441846941149105,
+          "cost": 0.00013696816965185702,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=562.341",
+          "quality": 0.9389431650771497,
+          "cost": 0.00012609317174536714,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=749.894",
+          "quality": 0.9367023338760951,
+          "cost": 0.00012279617244320386,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1000",
+          "quality": 0.9288865627665349,
+          "cost": 0.00011393871287896409,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1333.52",
+          "quality": 0.9200938202682795,
+          "cost": 0.00010611271892688224,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=1778.28",
+          "quality": 0.9182096611615104,
+          "cost": 0.00010486535132201287,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=2371.37",
+          "quality": 0.9172481972551756,
+          "cost": 0.00010439545134527408,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=3162.28",
+          "quality": 0.9163487632782817,
+          "cost": 0.000104062645266341,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=4216.97",
+          "quality": 0.9126657362177251,
+          "cost": 0.00010311270341939986,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=5623.41",
+          "quality": 0.8744126541056059,
+          "cost": 9.563554221912073e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=7498.94",
+          "quality": 0.6460649763510894,
+          "cost": 6.011470760642011e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=10000",
+          "quality": 0.5756299914708847,
+          "cost": 5.203713917965419e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=13335.2",
+          "quality": 0.5221291773280607,
+          "cost": 4.726618934635962e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=17782.8",
+          "quality": 0.48421338295727684,
+          "cost": 4.4778128246879124e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=23713.7",
+          "quality": 0.44178878809025357,
+          "cost": 4.274093417073739e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=31622.8",
+          "quality": 0.41901217337365276,
+          "cost": 4.188482468791192e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=42169.7",
+          "quality": 0.38931534465379547,
+          "cost": 4.108019570442739e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=56234.1",
+          "quality": 0.38134837559122275,
+          "cost": 4.090666697681632e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=74989.4",
+          "quality": 0.36849654958517486,
+          "cost": 4.0716794913545796e-05,
+          "strong_share": null
+        },
+        {
+          "router": "oracle (upper bound)",
+          "setting": "lam=100000",
+          "quality": 0.31871753120880825,
+          "cost": 4.0148988446925644e-05,
+          "strong_share": null
+        }
+      ],
+      "summary": {
+        "best_single_model": "always gpt-4-1106-preview",
+        "fixed_frontier": [
+          "always mistralai/mistral-7b-chat",
+          "always WizardLM/WizardLM-13B-V1.2",
+          "always mistralai/mixtral-8x7b-chat",
+          "always zero-one-ai/Yi-34B-Chat",
+          "always gpt-4-1106-preview"
+        ],
+        "learned (tf-idf + ridge)": {
+          "best_quality": 0.8244475459409165,
+          "best_quality_cost_vs_strong": 0.9999777234573995,
+          "cost_to_match_strong_vs_strong": 0.9995898114830908,
+          "cost_for_95pct_strong_vs_strong": 0.8118922188837051
+        },
+        "oracle (upper bound)": {
+          "best_quality": 0.9518492672714585,
+          "best_quality_cost_vs_strong": 0.07575179609626935,
+          "cost_to_match_strong_vs_strong": 0.0411319547666132,
+          "cost_for_95pct_strong_vs_strong": 0.0411319547666132
+        }
+      }
+    }
+  }
+]

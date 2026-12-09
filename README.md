@@ -7,7 +7,21 @@ Point any OpenAI-compatible app at `http://localhost:4000/v1`, use the model nam
 llmroute picks where the request goes. Every answer tells you which model was used and why.
 
 > **Status: early development (v0.1 dev).** The core router and dashboard work and are tested.
-> Embeddings, semantic routing and a learned router are planned. See [docs/PLAN.md](docs/PLAN.md).
+> The **router lab** measures how well routing strategies work. See [docs/LAB.md](docs/LAB.md)
+> and [docs/PLAN.md](docs/PLAN.md).
+
+## Router lab: does routing pay off?
+
+`llmroute lab` replays 36,497 RouterBench prompts that 11 models have already answered, and
+measures each routing strategy's cost and quality offline. Headline results (seed 0):
+
+- The current keyword heuristic is **no better than random** mixing.
+- A small learned router (TF-IDF + ridge) reaches **95% of GPT-4's quality at 24% of its
+  cost** on familiar kinds of prompts...
+- ...but **falls to random level on task types it never saw**. That gap is the honest
+  headline, and the next thing to work on.
+
+![Cost vs quality](results/pareto_random.png)
 
 ## Why
 
@@ -74,7 +88,8 @@ Per-request controls: `X-Route-Privacy: local-only`, `X-Route-Prefer: cheapest|f
 3. **Pick** using your rules, then your tier mapping, then automatic ranking by preference.
    Fallbacks are appended, and tried in order if a model errors or is too slow.
 
-The difficulty weights are first guesses and will be tuned with an evaluation set.
+The difficulty weights are first guesses. The router lab shows they do no better than random
+on RouterBench, so a learned router is the planned replacement.
 
 ## Limits you should know about
 
