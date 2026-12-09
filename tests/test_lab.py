@@ -9,8 +9,10 @@ pytest.importorskip("sklearn")
 from llmroute.lab.data import Bench, _SafeUnpickler, from_frame, split, task_family  # noqa: E402
 from llmroute.lab.evaluate import Point, cheapest_reaching, evaluate, gap_recovered, pareto  # noqa: E402
 from llmroute.lab.routers import (  # noqa: E402
+    EmbedRidgeRouter,
     FixedRouter,
     HeuristicRouter,
+    KNNRouter,
     LearnedRouter,
     OracleRouter,
     RandomRouter,
@@ -29,7 +31,10 @@ def toy_bench(n: int = 400, seed: int = 0) -> Bench:
     quality = np.column_stack([easy.astype(float), np.ones(n)])
     cost = np.column_stack([np.full(n, 0.001), np.full(n, 0.01)])
     tasks = np.array(["easy" if e else "hard" for e in easy])
-    return Bench(prompts, tasks, ["cheap", "strong"], quality, cost)
+    # Fake embeddings: easy and hard prompts sit in different directions, plus noise.
+    emb = np.column_stack([easy, ~easy, rng.normal(0, 0.3, (n, 6))]).astype(float)
+    emb /= np.linalg.norm(emb, axis=1, keepdims=True)
+    return Bench(prompts, tasks, ["cheap", "strong"], quality, cost, embeddings=emb)
 
 
 def test_from_frame_parses_routerbench_shape():
@@ -101,3 +106,30 @@ def test_pareto_and_gap():
     weak, strong = Point("w", "", 0.5, 1.0), Point("s", "", 0.9, 3.0)
     assert gap_recovered(pts, weak, strong, budget=2.0) == pytest.approx(0.0)
     assert gap_recovered(pts, weak, strong, budget=3.0) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("kind", [EmbedRidgeRouter, KNNRouter])
+def test_embedding_routers_find_the_easy_prompts(kind):
+    train, test = split(toy_bench(800), "random", seed=2)
+    assert test.embeddings is not None and len(test.embeddings) == len(test)
+    pts = evaluate(kind().fit(train), test)
+    hit = cheapest_reaching(pts, 0.99)
+    assert hit is not None and hit.cost < 0.006
+
+
+def test_embedding_router_needs_embeddings():
+    b = toy_bench()
+    b.embeddings = None
+    with pytest.raises(ValueError):
+        KNNRouter().fit(b)
+
+
+def test_run_all_writes_multi_seed_summary(tmp_path):
+    from llmroute.lab import report
+
+    b = toy_bench(600)
+    b.models = [report.CHEAP, report.STRONG]
+    report.run_all(b, tmp_path, seeds=(0, 1))
+    text = (tmp_path / "summary.md").read_text()
+    assert "over 2 seeds" in text and "±" in text
+    assert (tmp_path / "pareto_random.png").exists()

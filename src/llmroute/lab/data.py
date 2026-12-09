@@ -57,6 +57,7 @@ class Bench:
     models: list[str]
     quality: np.ndarray  # [n, m] score in 0..1
     cost: np.ndarray  # [n, m] USD for that model to answer that prompt
+    embeddings: np.ndarray | None = None  # [n, d] unit-length sentence embeddings, optional
 
     def __len__(self) -> int:
         return len(self.prompts)
@@ -68,6 +69,7 @@ class Bench:
             models=list(self.models),
             quality=self.quality[rows],
             cost=self.cost[rows],
+            embeddings=None if self.embeddings is None else self.embeddings[rows],
         )
 
 

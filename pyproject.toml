@@ -20,7 +20,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.4"]
 desktop = ["pywebview>=5"]
-lab = ["numpy>=1.26", "pandas>=2.1", "pyarrow>=15", "scikit-learn>=1.4", "matplotlib>=3.8"]
+lab = ["numpy>=1.26", "pandas>=2.1", "pyarrow>=15", "scikit-learn>=1.4", "matplotlib>=3.8", "fastembed>=0.4"]
 
 [project.scripts]
 llmroute = "llmroute.cli:main"

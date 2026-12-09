@@ -5,12 +5,29 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
+
 from .data import Bench, split
 from .evaluate import Point, cheapest_reaching, evaluate, gap_recovered, pareto
-from .routers import FixedRouter, HeuristicRouter, LearnedRouter, OracleRouter, RandomRouter
+from .routers import (
+    EmbedRidgeRouter,
+    FixedRouter,
+    HeuristicRouter,
+    KNNRouter,
+    LearnedRouter,
+    OracleRouter,
+    RandomRouter,
+)
 
 CHEAP = "gpt-3.5-turbo-1106"
 STRONG = "gpt-4-1106-preview"
+
+
+def _learned(train: Bench, pool: list[str] | None, seed: int) -> list:
+    kinds = [LearnedRouter]
+    if train.embeddings is not None:
+        kinds += [EmbedRidgeRouter, KNNRouter]
+    return [k(pool=pool).fit(train, seed=seed) for k in kinds]
 
 
 def run_split(bench: Bench, how: str, seed: int = 0) -> dict:
@@ -20,14 +37,14 @@ def run_split(bench: Bench, how: str, seed: int = 0) -> dict:
     pair_routers = [
         RandomRouter(CHEAP, STRONG, seed=seed),
         HeuristicRouter(CHEAP, STRONG),
-        LearnedRouter(pool=pair).fit(train),
+        *_learned(train, pair, seed),
         OracleRouter(pool=pair),
     ]
     pair_points = [p for r in pair_routers for p in evaluate(r, test, strong=STRONG)]
     weak = evaluate(FixedRouter(CHEAP), test)[0]
     strong = evaluate(FixedRouter(STRONG), test)[0]
 
-    pool_routers = [LearnedRouter().fit(train), OracleRouter()]
+    pool_routers = [*_learned(train, None, seed), OracleRouter()]
     fixed = [evaluate(FixedRouter(m), test)[0] for m in bench.models]
     pool_points = [p for r in pool_routers for p in evaluate(r, test)]
 
@@ -74,15 +91,23 @@ def _pair_summary(points: list[Point], weak: Point, strong: Point) -> dict:
 
 
 def _pool_summary(points: list[Point], fixed: list[Point], strong: Point) -> dict:
+    # "Best value" single model: the best score among models costing at most 10% of the strong one.
+    cheap_enough = [p for p in fixed if p.cost <= 0.1 * strong.cost]
+    value = max(cheap_enough, key=lambda p: p.quality) if cheap_enough else None
     out = {
         "best_single_model": max(fixed, key=lambda p: p.quality).router,
         "fixed_frontier": [p.router for p in pareto(fixed)],
+        "best_value_model": value.as_dict() if value else None,
     }
     for name, pts in _by_router(points).items():
         same = cheapest_reaching(pts, strong.quality)
         near = cheapest_reaching(pts, 0.95 * strong.quality)
         top = max(pts, key=lambda p: p.quality)
+        at_value = [p for p in pts if value and p.cost <= value.cost + 1e-12]
         out[name] = {
+            "gain_over_best_value_at_its_cost": (
+                max(p.quality for p in at_value) - value.quality if at_value else None
+            ),
             "best_quality": top.quality,
             "best_quality_cost_vs_strong": top.cost / strong.cost,
             "cost_to_match_strong_vs_strong": (same.cost / strong.cost) if same else None,
@@ -93,55 +118,111 @@ def _pool_summary(points: list[Point], fixed: list[Point], strong: Point) -> dic
 
 def write_report(results: list[dict], out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "results.json").write_text(json.dumps(results, indent=2))
+    summary = aggregate(results)
+    payload = {"runs": results, "summary": summary}
+    (out_dir / "results.json").write_text(json.dumps(payload, indent=2))
+    first_seed = min(r["seed"] for r in results)
     for res in results:
-        _plot(res, out_dir / f"pareto_{res['split']}.png")
-    (out_dir / "summary.md").write_text(_markdown(results))
+        if res["seed"] == first_seed:
+            _plot(res, out_dir / f"pareto_{res['split']}.png")
+    (out_dir / "summary.md").write_text(_markdown(summary, results))
 
 
-def _pct(x: float | None) -> str:
-    return "not reached" if x is None else f"{100 * x:.0f}%"
+def aggregate(results: list[dict]) -> dict:
+    """Mean and spread of every headline metric over seeds, per split and router.
 
-
-def _markdown(results: list[dict]) -> str:
-    lines = ["# Router lab results", ""]
+    A metric that a router never reached in a run (None) is not averaged in; `reached`
+    counts the runs where it was.
+    """
+    out: dict = {}
     for res in results:
+        for section in ("pair", "pool"):
+            for router, metrics in res[section]["summary"].items():
+                if not isinstance(metrics, dict) or "router" in metrics:
+                    continue
+                for metric, value in metrics.items():
+                    slot = out.setdefault(res["split"], {}).setdefault(section, {})
+                    slot.setdefault(router, {}).setdefault(metric, []).append(value)
+    for split_block in out.values():
+        for section in split_block.values():
+            for metrics in section.values():
+                for metric, values in metrics.items():
+                    got = [v for v in values if v is not None]
+                    metrics[metric] = {
+                        "mean": float(np.mean(got)) if got else None,
+                        "std": float(np.std(got, ddof=1)) if len(got) > 1 else 0.0,
+                        "reached": len(got),
+                        "runs": len(values),
+                    }
+    return out
+
+
+def _fmt(m: dict, pct: bool = True, signed: bool = False) -> str:
+    if m["mean"] is None:
+        return "not reached"
+    scale, unit = (100, "%") if pct else (1, "")
+    sign = "+" if signed else ""
+    text = f"{scale * m['mean']:{sign}.0f}{unit} ± {scale * m['std']:.0f}"
+    if not pct:
+        text = f"{m['mean']:{sign}.3f} ± {m['std']:.3f}"
+    if m["reached"] < m["runs"]:
+        text += f" (reached in {m['reached']}/{m['runs']})"
+    return text
+
+
+def _markdown(summary: dict, results: list[dict]) -> str:
+    seeds = sorted({r["seed"] for r in results})
+    lines = [
+        "# Router lab results",
+        "",
+        f"Mean ± standard deviation over {len(seeds)} seeds ({', '.join(map(str, seeds))}). "
+        "Each seed draws a new train/test split; for the task split it holds out different "
+        "task families.",
+        "",
+    ]
+    for how, block in summary.items():
+        lines += [f"## Split: {how}", ""]
+        if how == "task":
+            for r in results:
+                if r["split"] == "task":
+                    lines.append(f"- seed {r['seed']}: test tasks {', '.join(r['test_tasks'])}")
+            lines.append("")
         lines += [
-            f"## Split: {res['split']} (train {res['n_train']}, test {res['n_test']})",
-            "",
-            f"Test tasks: {res['test_tasks']}",
-            "",
             f"### Two models: {CHEAP} vs {STRONG}",
             "",
             "| Router | Gap recovered at half budget | Cost for 95% of gap (vs always strong) |",
             "| --- | --- | --- |",
         ]
-        for name, s in res["pair"]["summary"].items():
+        for name, m in block["pair"].items():
             lines.append(
-                f"| {name} | {_pct(s['gap_recovered_at_half_budget'])} "
-                f"| {_pct(s['cost_for_95pct_gap_vs_strong'])} |"
+                f"| {name} | {_fmt(m['gap_recovered_at_half_budget'])} "
+                f"| {_fmt(m['cost_for_95pct_gap_vs_strong'])} |"
             )
-        ps = res["pool"]["summary"]
         lines += [
             "",
             "### All 11 models",
             "",
-            f"Best single model: {ps['best_single_model']}. "
-            f"Single models on the cost/quality frontier: {', '.join(ps['fixed_frontier'])}.",
+            "Costs are relative to always using the strong model. The last column compares the "
+            "router, at the same price, with the best single model costing at most 10% of the "
+            "strong one (score points, 0 to 1 scale).",
             "",
-            "| Router | Best quality | Its cost (vs always strong) | Cost to match strong | "
-            "Cost for 95% of strong |",
+            "| Router | Best quality | Cost to match strong | Cost for 95% of strong "
+            "| Gain over best-value model at its price |",
             "| --- | --- | --- | --- | --- |",
         ]
-        for name, s in ps.items():
-            if not isinstance(s, dict):
-                continue
+        for name, m in block["pool"].items():
             lines.append(
-                f"| {name} | {s['best_quality']:.3f} | {_pct(s['best_quality_cost_vs_strong'])} "
-                f"| {_pct(s['cost_to_match_strong_vs_strong'])} "
-                f"| {_pct(s['cost_for_95pct_strong_vs_strong'])} |"
+                f"| {name} | {_fmt(m['best_quality'], pct=False)} "
+                f"| {_fmt(m['cost_to_match_strong_vs_strong'])} "
+                f"| {_fmt(m['cost_for_95pct_strong_vs_strong'])} "
+                f"| {_fmt(m['gain_over_best_value_at_its_cost'], pct=False, signed=True)} |"
             )
-        lines.append("")
+        values = {
+            r["pool"]["summary"]["best_value_model"]["router"]
+            for r in results
+            if r["split"] == how and r["pool"]["summary"]["best_value_model"]
+        }
+        lines += ["", f"Best-value model in these runs: {', '.join(sorted(values))}.", ""]
     return "\n".join(lines)
 
 
@@ -156,6 +237,8 @@ def _plot(res: dict, path: Path) -> None:
         "random mix": "#8a8f98",
         "heuristic (current llmroute)": "#d1495b",
         "learned (tf-idf + ridge)": "#2e6fdb",
+        "learned (embeddings + ridge)": "#e09f1f",
+        "learned (embeddings + kNN)": "#8e44ad",
         "oracle (upper bound)": "#2a9d5c",
     }
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), dpi=150)
@@ -197,17 +280,18 @@ def _plot(res: dict, path: Path) -> None:
         ax.set_title(title, fontsize=10)
         ax.grid(alpha=0.25)
         ax.spines[["top", "right"]].set_visible(False)
-    axes[0].legend(fontsize=8, frameon=False, loc="lower right")
+    axes[0].legend(fontsize=8, frameon=False, loc="upper left")
     split_name = "random split" if res["split"] == "random" else "held-out task types"
-    fig.suptitle(f"RouterBench, test set ({split_name}): up and left is better", fontsize=11)
+    fig.suptitle(
+        f"RouterBench, test set ({split_name}, seed {res['seed']}): up and left is better",
+        fontsize=11,
+    )
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
 
 
-def run_all(bench: Bench, out_dir: Path, seed: int = 0) -> list[dict]:
-    results = [run_split(bench, how, seed=seed) for how in ("random", "task")]
+def run_all(bench: Bench, out_dir: Path, seeds: list[int] | tuple[int, ...] = (0,)) -> list[dict]:
+    results = [run_split(bench, how, seed=seed) for seed in seeds for how in ("random", "task")]
     write_report(results, out_dir)
     return results
-
-

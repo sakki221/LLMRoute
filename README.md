@@ -13,13 +13,14 @@ llmroute picks where the request goes. Every answer tells you which model was us
 ## Router lab: does routing pay off?
 
 `llmroute lab` replays 36,497 RouterBench prompts that 11 models have already answered, and
-measures each routing strategy's cost and quality offline. Headline results (seed 0):
+measures each routing strategy's cost and quality offline, over 5 seeds. Headline results:
 
 - The current keyword heuristic is **no better than random** mixing.
-- A small learned router (TF-IDF + ridge) reaches **95% of GPT-4's quality at 24% of its
-  cost** on familiar kinds of prompts...
-- ...but **falls to random level on task types it never saw**. That gap is the honest
-  headline, and the next thing to work on.
+- Small learned routers (TF-IDF or sentence embeddings, with ridge or nearest neighbours)
+  reach **95% of GPT-4's quality at about 24% of its cost** on familiar kinds of prompts...
+- ...but on **task types they never saw**, they do worse than simply always using the best
+  cheap model (Yi-34B). Embeddings help only a little. That gap is the honest headline,
+  and the next thing to work on.
 
 ![Cost vs quality](results/pareto_random.png)
 

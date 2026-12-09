@@ -91,14 +91,19 @@ def _cmd_lab(args: argparse.Namespace) -> int:
 
     try:
         from .lab.data import load_routerbench
+        from .lab.embed import attach_embeddings
         from .lab.report import run_all
     except ImportError as e:
         print(f"error: the lab needs extra packages: pip install -e '.[lab]' ({e})")
         return 2
     print("Loading RouterBench (downloads about 100 MB the first time)...")
     bench = load_routerbench(Path(args.data) if args.data else None)
-    print(f"{len(bench)} prompts, {len(bench.models)} models. Running experiments...")
-    run_all(bench, Path(args.out), seed=args.seed)
+    if not args.no_embeddings:
+        print("Embedding prompts (about 10 minutes the first time, then cached)...")
+        attach_embeddings(bench)
+    seeds = list(range(args.seeds))
+    print(f"{len(bench)} prompts, {len(bench.models)} models, {len(seeds)} seeds. Running...")
+    run_all(bench, Path(args.out), seeds=seeds)
     print(f"Done. See {Path(args.out) / 'summary.md'} and the pareto_*.png charts.")
     return 0
 
@@ -129,7 +134,10 @@ def main(argv: list[str] | None = None) -> int:
     lab = sub.add_parser("lab", help="evaluate routing strategies offline on RouterBench")
     lab.add_argument("--data", help="local routerbench .pkl or .parquet (default: download)")
     lab.add_argument("--out", default="results", help="output folder (default: results)")
-    lab.add_argument("--seed", type=int, default=0)
+    lab.add_argument("--seeds", type=int, default=5, help="number of seeds (default: 5)")
+    lab.add_argument(
+        "--no-embeddings", action="store_true", help="skip the embedding-based routers"
+    )
     lab.set_defaults(fn=_cmd_lab)
 
     args = p.parse_args(argv)

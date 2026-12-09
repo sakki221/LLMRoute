@@ -100,65 +100,134 @@ class HeuristicRouter(Router):
         return out
 
 
-class LearnedRouter(Router):
-    """Predict each model's score from the prompt text, then trade quality against cost.
+class PredictiveRouter(Router):
+    """Predict each model's score for a prompt, then trade quality against cost.
 
-    Text -> TF-IDF word features -> one ridge regression per model predicting its score.
-    The ridge strength is picked on a validation slice of the training data (never the test
-    set). Cost per model is predicted from prompt length. For a price knob lam, pick the
-    model with the best  predicted_quality - lam * predicted_cost.
+    Subclasses decide how quality is predicted. Cost per model is predicted from prompt
+    length. For a price knob lam, pick the model with the best
+    predicted_quality - lam * predicted_cost. Any hyperparameter is picked on a validation
+    slice of the training data, never on the test set.
     """
-
-    name = "learned (tf-idf + ridge)"
-    alphas = (1.0, 3.0, 10.0, 30.0, 100.0)
 
     def __init__(self, pool: list[str] | None = None, lams: np.ndarray | None = None):
         self.pool = pool
         self.lams = lams if lams is not None else _default_lams()
 
-    def fit(self, train: Bench, seed: int = 0) -> LearnedRouter:
-        from sklearn.feature_extraction.text import TfidfVectorizer
+    def fit(self, train: Bench, seed: int = 0) -> PredictiveRouter:
         from sklearn.linear_model import LinearRegression
 
         self.cols = _pool_cols(train, self.pool)
-        self.vec = TfidfVectorizer(
-            max_features=50_000, ngram_range=(1, 2), min_df=2, sublinear_tf=True
-        )
-        x = self.vec.fit_transform(train.prompts)
-        y = train.quality[:, self.cols]
-        self.alpha = self._pick_alpha(x, y, seed)
-        self.quality_models = [_ridge(self.alpha).fit(x, y[:, k]) for k in range(len(self.cols))]
+        self.seed = seed
+        self._fit_quality(train, train.quality[:, self.cols])
         lengths = _lengths(train.prompts)
-        self.cost_models = [
-            LinearRegression().fit(lengths, train.cost[:, j]) for j in self.cols
-        ]
+        self.cost_models = [LinearRegression().fit(lengths, train.cost[:, j]) for j in self.cols]
         return self
 
-    def _pick_alpha(self, x, y: np.ndarray, seed: int) -> float:
-        """Choose the ridge strength by mean squared error on 20% of the training rows."""
-        rng = np.random.default_rng(seed)
-        idx = rng.permutation(x.shape[0])
-        cut = int(0.8 * len(idx))
-        fit_rows, val_rows = idx[:cut], idx[cut:]
-        errors = {}
-        for a in self.alphas:
-            pred = np.column_stack(
-                [_ridge(a).fit(x[fit_rows], y[fit_rows, k]).predict(x[val_rows])
-                 for k in range(y.shape[1])]
-            )
-            errors[a] = float(((pred - y[val_rows]) ** 2).mean())
-        return min(errors, key=errors.get)
+    def _fit_quality(self, train: Bench, y: np.ndarray) -> None:
+        raise NotImplementedError
 
-    def predict(self, prompts: list[str]) -> tuple[np.ndarray, np.ndarray]:
-        x = self.vec.transform(prompts)
-        q = np.column_stack([m.predict(x) for m in self.quality_models])
-        lengths = _lengths(prompts)
+    def _predict_quality(self, bench: Bench) -> np.ndarray:
+        raise NotImplementedError
+
+    def predict(self, bench: Bench) -> tuple[np.ndarray, np.ndarray]:
+        q = self._predict_quality(bench)
+        lengths = _lengths(bench.prompts)
         c = np.column_stack([m.predict(lengths) for m in self.cost_models]).clip(min=1e-7)
         return q, c
 
     def choices(self, bench: Bench) -> list[Choice]:
-        q, c = self.predict(bench.prompts)
+        q, c = self.predict(bench)
         return [(f"lam={lam:g}", self.cols[_pick(q, c, lam)]) for lam in self.lams]
+
+    def _validation_rows(self, n: int) -> tuple[np.ndarray, np.ndarray]:
+        idx = np.random.default_rng(self.seed).permutation(n)
+        cut = int(0.8 * n)
+        return idx[:cut], idx[cut:]
+
+
+class LearnedRouter(PredictiveRouter):
+    """TF-IDF word features of the prompt, one ridge regression per model."""
+
+    name = "learned (tf-idf + ridge)"
+    alphas = (1.0, 3.0, 10.0, 30.0, 100.0)
+
+    def _fit_quality(self, train: Bench, y: np.ndarray) -> None:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+
+        self.vec = TfidfVectorizer(
+            max_features=50_000, ngram_range=(1, 2), min_df=2, sublinear_tf=True
+        )
+        x = self.vec.fit_transform(train.prompts)
+        self.alpha = _pick_alpha(x, y, self.alphas, *self._validation_rows(x.shape[0]))
+        self.quality_models = [_ridge(self.alpha).fit(x, y[:, k]) for k in range(y.shape[1])]
+
+    def _predict_quality(self, bench: Bench) -> np.ndarray:
+        x = self.vec.transform(bench.prompts)
+        return np.column_stack([m.predict(x) for m in self.quality_models])
+
+
+class EmbedRidgeRouter(PredictiveRouter):
+    """Sentence embeddings of the prompt (meaning, not exact words), one ridge per model."""
+
+    name = "learned (embeddings + ridge)"
+    alphas = (0.1, 1.0, 10.0, 100.0)
+
+    def _fit_quality(self, train: Bench, y: np.ndarray) -> None:
+        x = _need_embeddings(train)
+        self.alpha = _pick_alpha(x, y, self.alphas, *self._validation_rows(len(x)))
+        self.quality_models = [_ridge(self.alpha).fit(x, y[:, k]) for k in range(y.shape[1])]
+
+    def _predict_quality(self, bench: Bench) -> np.ndarray:
+        x = _need_embeddings(bench)
+        return np.column_stack([m.predict(x) for m in self.quality_models])
+
+
+class KNNRouter(PredictiveRouter):
+    """Find the k most similar training prompts; a model's predicted score is its average
+    score on those neighbours. Easy to explain: "models that did well on prompts like this"."""
+
+    name = "learned (embeddings + kNN)"
+    ks = (10, 25, 50, 100, 200)
+
+    def _fit_quality(self, train: Bench, y: np.ndarray) -> None:
+        x = _need_embeddings(train)
+        fit_rows, val_rows = self._validation_rows(len(x))
+        errors = {}
+        for k in self.ks:
+            pred = _knn_predict(x[fit_rows], y[fit_rows], x[val_rows], k)
+            errors[k] = float(((pred - y[val_rows]) ** 2).mean())
+        self.k = min(errors, key=errors.get)
+        self.x, self.y = x, y
+
+    def _predict_quality(self, bench: Bench) -> np.ndarray:
+        return _knn_predict(self.x, self.y, _need_embeddings(bench), self.k)
+
+
+def _knn_predict(
+    x_train: np.ndarray, y_train: np.ndarray, x_query: np.ndarray, k: int, batch: int = 2048
+) -> np.ndarray:
+    """Mean neighbour score per model. Embeddings are unit length, so dot = cosine."""
+    out = np.empty((len(x_query), y_train.shape[1]))
+    for start in range(0, len(x_query), batch):
+        sims = x_query[start : start + batch] @ x_train.T
+        top = np.argpartition(-sims, kth=min(k, sims.shape[1] - 1), axis=1)[:, :k]
+        out[start : start + batch] = y_train[top].mean(axis=1)
+    return out
+
+
+def _need_embeddings(bench: Bench) -> np.ndarray:
+    if bench.embeddings is None:
+        raise ValueError("this router needs embeddings: call lab.embed.attach_embeddings first")
+    return bench.embeddings
+
+
+def _pick_alpha(x, y: np.ndarray, alphas, fit_rows: np.ndarray, val_rows: np.ndarray) -> float:
+    """Choose the ridge strength by mean squared error on the validation rows."""
+    errors = {}
+    for a in alphas:
+        model = _ridge(a).fit(x[fit_rows], y[fit_rows])  # multi-output ridge
+        errors[a] = float(((model.predict(x[val_rows]) - y[val_rows]) ** 2).mean())
+    return min(errors, key=errors.get)
 
 
 def _ridge(alpha: float):
