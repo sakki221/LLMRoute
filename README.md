@@ -20,10 +20,10 @@ Give llmroute a bigger job and it works like a small team:
 3. Steps that do not wait on each other **run at the same time**.
 4. A **merger** model joins the step results into one answer.
 
-The dashboard's **Tasks** page shows this live: work flowing along the graph to each model,
-which models are busy, the running cost and how much stayed on your computer.
+The dashboard's **Tasks** page follows a run live, as a step-by-step log: which model took
+each step and why, how long it took, what it cost, and how much stayed on your computer.
 
-![A task running in the dashboard](docs/img/task-run.gif)
+![A finished task in the dashboard](docs/img/task-graph.png)
 
 Try it without any models or keys:
 
