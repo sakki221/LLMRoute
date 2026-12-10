@@ -17,10 +17,11 @@ measures each routing strategy's cost and quality offline, over 5 seeds. Headlin
 
 - The current keyword heuristic is **no better than random** mixing.
 - Small learned routers (TF-IDF or sentence embeddings, with ridge or nearest neighbours)
-  reach **95% of GPT-4's quality at about 24% of its cost** on familiar kinds of prompts...
-- ...but on **task types they never saw**, they do worse than simply always using the best
-  cheap model (Yi-34B). Embeddings help only a little. That gap is the honest headline,
-  and the next thing to work on.
+  reach **95% of GPT-4's quality at about 22% of its cost** on familiar kinds of prompts.
+- On **task types they never saw**, they do worse than simply always using the best cheap
+  model (Yi-34B). A familiarity check spots ~70% of those prompts, but falling back to "the
+  best model on training data" only helps on 3 of 5 seeds. Details in
+  [docs/LAB.md](docs/LAB.md).
 
 ![Cost vs quality](results/pareto_random.png)
 

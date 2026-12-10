@@ -203,6 +203,67 @@ class KNNRouter(PredictiveRouter):
         return _knn_predict(self.x, self.y, _need_embeddings(bench), self.k)
 
 
+class FallbackRouter(PredictiveRouter):
+    """A learned router that knows when it is out of its depth.
+
+    For each prompt, measure how familiar it is: the average cosine similarity to its 10
+    nearest training prompts. If that is lower than all but `quantile` of ordinary
+    (in-distribution) validation prompts, don't trust the learned prediction; send the prompt
+    to the best single model for the current price knob instead, i.e. the model with the best
+    average score - lam x average cost on the training data. Familiar prompts are routed by
+    the wrapped learned router as usual.
+
+    The threshold is set from training data only, so the router never sees the test tasks.
+    """
+
+    def __init__(
+        self,
+        base: type[PredictiveRouter] | None = None,
+        quantile: float = 0.05,
+        pool: list[str] | None = None,
+        lams: np.ndarray | None = None,
+    ):
+        super().__init__(pool=pool, lams=lams)
+        self.base_cls = base or KNNRouter
+        self.quantile = quantile
+        self.name = f"{self.base_cls.name.removesuffix(')')} + fallback)"
+
+    def fit(self, train: Bench, seed: int = 0) -> FallbackRouter:
+        self.base = self.base_cls(pool=self.pool, lams=self.lams).fit(train, seed=seed)
+        self.cols = self.base.cols
+        x = _need_embeddings(train)
+        fit_rows, val_rows = self.base._validation_rows(len(x))
+        familiarity = _familiarity(x[val_rows], x[fit_rows])
+        self.threshold = float(np.quantile(familiarity, self.quantile))
+        self.x_train = x
+        self.mean_q = train.quality[:, self.cols].mean(axis=0)
+        self.mean_c = train.cost[:, self.cols].mean(axis=0)
+        return self
+
+    def unfamiliar(self, bench: Bench) -> np.ndarray:
+        return _familiarity(_need_embeddings(bench), self.x_train) < self.threshold
+
+    def choices(self, bench: Bench) -> list[Choice]:
+        q, c = self.base.predict(bench)
+        away = self.unfamiliar(bench)
+        out = []
+        for lam in self.lams:
+            picks = self.cols[_pick(q, c, lam)]
+            fallback = self.cols[int(np.argmax(self.mean_q - lam * self.mean_c))]
+            out.append((f"lam={lam:g}", np.where(away, fallback, picks)))
+        return out
+
+
+def _familiarity(x_query: np.ndarray, x_train: np.ndarray, k: int = 10, batch: int = 2048):
+    """Mean cosine similarity of each query to its k nearest training prompts."""
+    out = np.empty(len(x_query))
+    for start in range(0, len(x_query), batch):
+        sims = x_query[start : start + batch] @ x_train.T
+        top = -np.partition(-sims, kth=min(k, sims.shape[1] - 1), axis=1)[:, :k]
+        out[start : start + batch] = top.mean(axis=1)
+    return out
+
+
 def _knn_predict(
     x_train: np.ndarray, y_train: np.ndarray, x_query: np.ndarray, k: int, batch: int = 2048
 ) -> np.ndarray:

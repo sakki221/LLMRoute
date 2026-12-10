@@ -7,9 +7,19 @@ pd = pytest.importorskip("pandas")
 pytest.importorskip("sklearn")
 
 from llmroute.lab.data import Bench, _SafeUnpickler, from_frame, split, task_family  # noqa: E402
-from llmroute.lab.evaluate import Point, cheapest_reaching, evaluate, gap_recovered, pareto  # noqa: E402
+from llmroute.lab.evaluate import (  # noqa: E402
+    Point,
+    cheapest_reaching,
+    cost_for_quality,
+    evaluate,
+    gap_recovered,
+    hull,
+    pareto,
+    quality_at_cost,
+)
 from llmroute.lab.routers import (  # noqa: E402
     EmbedRidgeRouter,
+    FallbackRouter,
     FixedRouter,
     HeuristicRouter,
     KNNRouter,
@@ -104,8 +114,18 @@ def test_pareto_and_gap():
     pts = [Point("r", "a", 0.5, 1.0), Point("r", "b", 0.4, 2.0), Point("r", "c", 0.9, 3.0)]
     assert [p.setting for p in pareto(pts)] == ["a", "c"]
     weak, strong = Point("w", "", 0.5, 1.0), Point("s", "", 0.9, 3.0)
-    assert gap_recovered(pts, weak, strong, budget=2.0) == pytest.approx(0.0)
+    # Halfway in cost between settings a and c, mixing them at random gives half the gap.
+    assert gap_recovered(pts, weak, strong, budget=2.0) == pytest.approx(0.5)
     assert gap_recovered(pts, weak, strong, budget=3.0) == pytest.approx(1.0)
+    assert gap_recovered(pts, weak, strong, budget=0.5) is None
+
+
+def test_hull_drops_points_under_the_mixing_line():
+    pts = [Point("r", "a", 0.2, 1.0), Point("r", "b", 0.3, 2.0), Point("r", "c", 0.8, 3.0)]
+    assert [p.setting for p in hull(pts)] == ["a", "c"]
+    assert quality_at_cost(pts, 2.0) == pytest.approx(0.5)
+    assert cost_for_quality(pts, 0.5) == pytest.approx(2.0)
+    assert cost_for_quality(pts, 0.9) is None
 
 
 @pytest.mark.parametrize("kind", [EmbedRidgeRouter, KNNRouter])
@@ -133,3 +153,19 @@ def test_run_all_writes_multi_seed_summary(tmp_path):
     text = (tmp_path / "summary.md").read_text()
     assert "over 2 seeds" in text and "±" in text
     assert (tmp_path / "pareto_random.png").exists()
+
+
+def test_fallback_router_sends_unfamiliar_prompts_to_best_single_model():
+    b = toy_bench(800)
+    train, test = split(b, "random", seed=3)
+    router = FallbackRouter(KNNRouter).fit(train)
+    assert router.name == "learned (embeddings + kNN + fallback)"
+    # Familiar prompts: only a few should be flagged.
+    assert router.unfamiliar(test).mean() < 0.2
+    # Unfamiliar prompts: embeddings pointing somewhere new are all flagged, and at lam=0
+    # they go to the best single model on training data (the strong one).
+    odd = test.subset(np.arange(20))
+    odd.embeddings = np.tile(np.eye(8)[7], (20, 1))
+    assert router.unfamiliar(odd).all()
+    setting, picks = router.choices(odd)[0]
+    assert setting == "lam=0" and (picks == 1).all()

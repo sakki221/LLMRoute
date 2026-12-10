@@ -8,9 +8,18 @@ from pathlib import Path
 import numpy as np
 
 from .data import Bench, split
-from .evaluate import Point, cheapest_reaching, evaluate, gap_recovered, pareto
+from .evaluate import (
+    Point,
+    cost_for_quality,
+    evaluate,
+    gap_recovered,
+    hull,
+    pareto,
+    quality_at_cost,
+)
 from .routers import (
     EmbedRidgeRouter,
+    FallbackRouter,
     FixedRouter,
     HeuristicRouter,
     KNNRouter,
@@ -24,10 +33,15 @@ STRONG = "gpt-4-1106-preview"
 
 
 def _learned(train: Bench, pool: list[str] | None, seed: int) -> list:
-    kinds = [LearnedRouter]
+    routers = [LearnedRouter(pool=pool)]
     if train.embeddings is not None:
-        kinds += [EmbedRidgeRouter, KNNRouter]
-    return [k(pool=pool).fit(train, seed=seed) for k in kinds]
+        routers += [
+            EmbedRidgeRouter(pool=pool),
+            KNNRouter(pool=pool),
+            FallbackRouter(LearnedRouter, pool=pool),
+            FallbackRouter(KNNRouter, pool=pool),
+        ]
+    return [r.fit(train, seed=seed) for r in routers]
 
 
 def run_split(bench: Bench, how: str, seed: int = 0) -> dict:
@@ -44,7 +58,13 @@ def run_split(bench: Bench, how: str, seed: int = 0) -> dict:
     weak = evaluate(FixedRouter(CHEAP), test)[0]
     strong = evaluate(FixedRouter(STRONG), test)[0]
 
-    pool_routers = [*_learned(train, None, seed), OracleRouter()]
+    pool_learned = _learned(train, None, seed)
+    pool_routers = [*pool_learned, OracleRouter()]
+    unfamiliar = {
+        r.name: float(r.unfamiliar(test).mean())
+        for r in pool_learned
+        if isinstance(r, FallbackRouter)
+    }
     fixed = [evaluate(FixedRouter(m), test)[0] for m in bench.models]
     pool_points = [p for r in pool_routers for p in evaluate(r, test)]
 
@@ -53,6 +73,7 @@ def run_split(bench: Bench, how: str, seed: int = 0) -> dict:
         "seed": seed,
         "n_train": len(train),
         "n_test": len(test),
+        "unfamiliar_share": unfamiliar,
         "test_tasks": (
             sorted(str(t) for t in set(test.tasks)) if how == "task" else "all (random 30%)"
         ),
@@ -81,11 +102,10 @@ def _pair_summary(points: list[Point], weak: Point, strong: Point) -> dict:
     half_budget = (weak.cost + strong.cost) / 2
     out = {}
     for name, pts in _by_router(points).items():
-        hit = cheapest_reaching(pts, weak.quality + 0.95 * (strong.quality - weak.quality))
+        hit = cost_for_quality(pts, weak.quality + 0.95 * (strong.quality - weak.quality))
         out[name] = {
             "gap_recovered_at_half_budget": gap_recovered(pts, weak, strong, half_budget),
-            "cost_for_95pct_gap_vs_strong": (hit.cost / strong.cost) if hit else None,
-            "strong_share_for_95pct_gap": hit.strong_share if hit else None,
+            "cost_for_95pct_gap_vs_strong": (hit / strong.cost) if hit is not None else None,
         }
     return out
 
@@ -100,18 +120,18 @@ def _pool_summary(points: list[Point], fixed: list[Point], strong: Point) -> dic
         "best_value_model": value.as_dict() if value else None,
     }
     for name, pts in _by_router(points).items():
-        same = cheapest_reaching(pts, strong.quality)
-        near = cheapest_reaching(pts, 0.95 * strong.quality)
+        same = cost_for_quality(pts, strong.quality)
+        near = cost_for_quality(pts, 0.95 * strong.quality)
         top = max(pts, key=lambda p: p.quality)
-        at_value = [p for p in pts if value and p.cost <= value.cost + 1e-12]
+        at_value = quality_at_cost(pts, value.cost) if value else None
         out[name] = {
             "gain_over_best_value_at_its_cost": (
-                max(p.quality for p in at_value) - value.quality if at_value else None
+                at_value - value.quality if at_value is not None else None
             ),
             "best_quality": top.quality,
             "best_quality_cost_vs_strong": top.cost / strong.cost,
-            "cost_to_match_strong_vs_strong": (same.cost / strong.cost) if same else None,
-            "cost_for_95pct_strong_vs_strong": (near.cost / strong.cost) if near else None,
+            "cost_to_match_strong_vs_strong": (same / strong.cost) if same is not None else None,
+            "cost_for_95pct_strong_vs_strong": (near / strong.cost) if near is not None else None,
         }
     return out
 
@@ -182,6 +202,14 @@ def _markdown(summary: dict, results: list[dict]) -> str:
     ]
     for how, block in summary.items():
         lines += [f"## Split: {how}", ""]
+        shares = [r["unfamiliar_share"] for r in results if r["split"] == how]
+        if shares and shares[0]:
+            vals = [v for d in shares for v in d.values()]
+            lines += [
+                f"Fallback routers marked {100 * np.mean(vals):.0f}% of test prompts as "
+                f"unfamiliar on average (range {100 * min(vals):.0f}-{100 * max(vals):.0f}%).",
+                "",
+            ]
         if how == "task":
             for r in results:
                 if r["split"] == "task":
@@ -239,6 +267,8 @@ def _plot(res: dict, path: Path) -> None:
         "learned (tf-idf + ridge)": "#2e6fdb",
         "learned (embeddings + ridge)": "#e09f1f",
         "learned (embeddings + kNN)": "#8e44ad",
+        "learned (tf-idf + ridge + fallback)": "#17becf",
+        "learned (embeddings + kNN + fallback)": "#111111",
         "oracle (upper bound)": "#2a9d5c",
     }
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), dpi=150)
@@ -249,7 +279,7 @@ def _plot(res: dict, path: Path) -> None:
         block = res[key]
         pts = [Point(**p) for p in block["points"]]
         for name, group in _by_router(pts).items():
-            front = pareto(group)
+            front = hull(group)
             style = "--" if name.startswith("oracle") else "-"
             ax.plot(
                 [p.cost * 1000 for p in front],

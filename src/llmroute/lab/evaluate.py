@@ -48,20 +48,69 @@ def pareto(points: list[Point]) -> list[Point]:
     return best
 
 
+def hull(points: list[Point]) -> list[Point]:
+    """Upper concave envelope of the points, sorted by cost.
+
+    Any two settings of a router can be mixed by sending each prompt to one or the other at
+    random, which reaches every point on the straight line between them. So what a router
+    can achieve at a given budget is this envelope, not just its individual settings. Using
+    it for every router keeps the comparison fair to routers whose settings are far apart.
+    """
+    out: list[Point] = []
+    for p in pareto(points):
+        while len(out) >= 2:
+            a, b = out[-2], out[-1]
+            # drop b if it sits on or below the line from a to p
+            if (b.quality - a.quality) * (p.cost - a.cost) <= (p.quality - a.quality) * (
+                b.cost - a.cost
+            ):
+                out.pop()
+            else:
+                break
+        out.append(p)
+    return out
+
+
+def quality_at_cost(points: list[Point], budget: float) -> float | None:
+    """Best quality reachable spending at most `budget` per prompt (on the envelope)."""
+    env = hull(points)
+    if not env or budget < env[0].cost - 1e-15:
+        return None
+    for a, b in zip(env, env[1:], strict=False):
+        if a.cost <= budget <= b.cost:
+            t = 0.0 if b.cost == a.cost else (budget - a.cost) / (b.cost - a.cost)
+            return a.quality + t * (b.quality - a.quality)
+    return env[-1].quality
+
+
+def cost_for_quality(points: list[Point], target: float) -> float | None:
+    """Lowest cost per prompt that reaches quality `target` (on the envelope), or None."""
+    env = hull(points)
+    if not env or target > env[-1].quality + 1e-12:
+        return None
+    if target <= env[0].quality:
+        return env[0].cost
+    for a, b in zip(env, env[1:], strict=False):
+        if a.quality <= target <= b.quality:
+            t = (target - a.quality) / (b.quality - a.quality)
+            return a.cost + t * (b.cost - a.cost)
+    return None
+
+
 def cheapest_reaching(points: list[Point], target: float) -> Point | None:
-    """The cheapest setting whose quality is at least `target`, or None."""
+    """The cheapest single setting whose quality is at least `target`, or None."""
     ok = [p for p in points if p.quality >= target - 1e-12]
     return min(ok, key=lambda p: p.cost) if ok else None
 
 
 def gap_recovered(points: list[Point], weak: Point, strong: Point, budget: float) -> float | None:
-    """Best share of the weak-to-strong quality gap won while spending at most `budget`.
+    """Share of the weak-to-strong quality gap won while spending at most `budget`.
 
     Same idea as RouteLLM's PGR: 0 means no better than the cheap model, 1 means as good as
     the strong one.
     """
-    ok = [p for p in points if p.cost <= budget + 1e-12]
+    q = quality_at_cost(points, budget)
     gap = strong.quality - weak.quality
-    if not ok or gap <= 0:
+    if q is None or gap <= 0:
         return None
-    return (max(p.quality for p in ok) - weak.quality) / gap
+    return (q - weak.quality) / gap
