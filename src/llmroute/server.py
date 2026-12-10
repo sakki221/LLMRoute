@@ -52,6 +52,7 @@ def create_app(
             health,
             config.request_timeout_seconds,
             config.first_token_timeout_seconds,
+            config.rate_limit_max_wait_seconds,
         )
         state.update(
             http=http,

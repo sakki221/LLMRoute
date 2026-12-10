@@ -15,39 +15,68 @@ privacy:
   local_only_if: [secrets, pii]   # prompts with keys or personal data never leave your machine
 
 # Built-in providers, keys read from GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY.
+# max_concurrent: how many requests one task may send to that provider at the same time.
+# When a task has several steps ready at once, LLMRoute spreads them over providers, so
+# each free tier's per-minute limit is used side by side instead of one after another.
+# Your Ollama GPU runs one request at a time (the default for local servers).
 providers:
   - name: groq
+    max_concurrent: 2
   - name: gemini
+    max_concurrent: 2
   - name: openrouter
+    max_concurrent: 2
 
-# Free hosted models. cost is 0 because the free tier costs nothing (it is rate limited
-# instead). capability is a rough strength guess used for ranking (local models are guessed
-# from their size, e.g. qwen3:8b -> 8).
+# Free hosted models. cost_in/cost_out: 0 tells LLMRoute they are free, which also lets it
+# use them as stand-ins when the first choice is busy. capability is a rough strength guess
+# used for ranking (local models are guessed from their size, e.g. qwen3:8b -> 8).
+# Free limits as published in December 2026 (they change; check each provider's console):
 models:
-  - id: groq/openai/gpt-oss-120b            # very fast; ~30 requests/min, ~1,000/day free
+  - id: groq/openai/gpt-oss-120b          # very fast; 30 req/min, 1,000/day, 8,000 tokens/min
     context: 131072
     capability: 70
-  - id: gemini/gemini-flash-latest          # Google's alias for the current Flash model
+    cost_in: 0
+    cost_out: 0
+  - id: groq/openai/gpt-oss-20b           # same limits, smaller and even faster
+    context: 131072
+    capability: 30
+    cost_in: 0
+    cost_out: 0
+  - id: gemini/gemini-flash-lite-latest   # Google's alias for the current Flash-Lite; the
+    context: 1000000                      # roomiest free daily quota (a few hundred/day)
+    vision: true
+    capability: 60
+    cost_in: 0
+    cost_out: 0
+  - id: gemini/gemini-flash-latest        # strongest free model here, but only ~20 req/day
     context: 1000000
     vision: true
     capability: 80
-  - id: openrouter/google/gemma-4-31b-it:free   # 50 free requests/day without credit
+    cost_in: 0
+    cost_out: 0
+  - id: openrouter/google/gemma-4-31b-it:free   # 20 req/min; 50/day until you add $10 credit
     context: 131072
     capability: 50
+    cost_in: 0
+    cost_out: 0
 
 # Where each difficulty tier goes. Anything not listed is ranked automatically.
 tiers:
-  simple: [ollama/qwen3:8b]
-  medium: [ollama/qwen3:8b, groq/openai/gpt-oss-120b]
-  complex: [groq/openai/gpt-oss-120b, gemini/gemini-flash-latest]
+  simple: [ollama/qwen3:8b, groq/openai/gpt-oss-20b]
+  medium: [ollama/qwen3:8b, groq/openai/gpt-oss-120b, gemini/gemini-flash-lite-latest]
+  complex: [groq/openai/gpt-oss-120b, gemini/gemini-flash-lite-latest, openrouter/google/gemma-4-31b-it:free]
   reasoning: [gemini/gemini-flash-latest, groq/openai/gpt-oss-120b]
 
-# If a free tier says "too many requests" (HTTP 429), the next model is tried, in this order.
+# If a free tier says "too many requests" (HTTP 429), LLMRoute rests that model for as long
+# as the provider asks and tries the next one, in this order. If every model is resting for
+# less than 30 seconds, it waits and tries again (see rate_limit_max_wait_seconds).
 fallback:
-  - gemini/gemini-flash-latest
+  - gemini/gemini-flash-lite-latest
   - groq/openai/gpt-oss-120b
   - openrouter/google/gemma-4-31b-it:free
   - ollama/qwen3:8b
+
+rate_limit_max_wait_seconds: 30
 
 discovery:
   enabled: true          # finds Ollama on http://localhost:11434 automatically

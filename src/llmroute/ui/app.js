@@ -493,11 +493,12 @@ function taskDetail(id) {
         Object.assign(st[e.type.split("_")[0]], { status: "done", model: e.model, local: e.local, latency_ms: e.latency_ms, tokens: e.tokens, cost_usd: e.cost_usd });
         break;
       case "plan": st.steps = e.steps.map((x) => ({ ...x })); st.status = "running"; break;
-      case "step_started": Object.assign(step, { status: "running", model: e.model, local: e.local }); break;
+      case "step_started": Object.assign(step, { status: "running", model: e.model, local: e.local, summary: e.summary || step.summary }); break;
       case "step_done": Object.assign(step, { status: "done", model: e.model, local: e.local, latency_ms: e.latency_ms, tokens: e.tokens, cost_usd: e.cost_usd, fallbacks: e.fallbacks, preview: e.preview }); break;
       case "step_failed": Object.assign(step, { status: "failed", error: e.error }); break;
       case "finished":
-        Object.assign(st, { status: e.status, error: e.error, final: e.final, finished: e.ts, cost: e.cost_usd, tokens: e.tokens, local_share: e.local_share });
+        Object.assign(st, { status: e.status, error: e.error, final: e.final, finished: e.ts, cost: e.cost_usd, tokens: e.tokens, local_share: e.local_share,
+          stepsS: e.steps_seconds, oneByOneS: e.steps_one_by_one_seconds, providers: e.providers || [] });
         source.close(); clearInterval(tick);
         showAnswer();
         break;
@@ -543,7 +544,7 @@ function taskDetail(id) {
 
   function logRow(label, part, extra) {
     const right = part.status === "running" ? "working…" : part.latency_ms != null
-      ? `${fmtMs(part.latency_ms)} · ${part.local ? "free" : fmtUsd(part.cost_usd)}` : part.status === "pending" ? "waiting" : "";
+      ? `${fmtMs(part.latency_ms)} · ${part.local || !part.cost_usd ? "free" : fmtUsd(part.cost_usd)}` : part.status === "pending" ? "waiting" : "";
     return h("div", { class: "log-row" },
       h("div", { class: "log-line" }, statusIcon(part.status),
         h("div", { class: "log-title" }, h("strong", null, label), part.model ? h("span", { class: "mono" }, shortModel(part.model) + (part.local ? " · this computer" : part.local === false ? " · hosted" : "")) : null),
@@ -570,8 +571,11 @@ function taskDetail(id) {
     const used = new Set(parts().map((p) => p.model));
     const pct = st.local_share == null ? null : Math.round(st.local_share * 100);
     summary.hidden = false;
+    const saved = st.stepsS != null && st.oneByOneS != null && st.steps.length > 1 ? st.oneByOneS - st.stepsS : null;
     summary.replaceChildren(
-      h("span", null, h("b", null, used.size), " models used"),
+      h("span", null, h("b", null, used.size), ` models on ${st.providers.length} provider${st.providers.length === 1 ? "" : "s"}`),
+      saved != null && saved > 0.05 ? h("span", { class: "num", title: `Steps took ${st.stepsS.toFixed(1)} s side by side, about ${st.oneByOneS.toFixed(1)} s one after another` },
+        h("b", null, saved.toFixed(1) + " s"), " saved by running steps side by side") : "",
       h("span", { class: "num" }, h("b", null, fmtInt(st.tokens)), " tokens"),
       h("span", { class: "num" }, h("b", null, fmtUsd(st.cost)), " total cost"),
       pct == null ? "" : h("span", { class: "num", title: "Share of tokens handled by local models" },

@@ -28,6 +28,15 @@ class Health:
         if n >= self.threshold:
             self._until[model_id] = time.monotonic() + self.cooldown
 
+    def record_rate_limit(self, model_id: str, retry_after_s: float | None) -> None:
+        """A 429: rest this model until the provider says it is ready again."""
+        wait = retry_after_s if retry_after_s and retry_after_s > 0 else self.cooldown
+        self._failures[model_id] = self._failures.get(model_id, 0) + 1
+        self._until[model_id] = max(self._until.get(model_id, 0.0), time.monotonic() + wait)
+
+    def seconds_until_available(self, model_id: str) -> float:
+        return max(0.0, self._until.get(model_id, 0.0) - time.monotonic())
+
     def latency(self, model_id: str) -> float:
         return self._latency.get(model_id, 1.0)  # unknown models get a neutral guess
 

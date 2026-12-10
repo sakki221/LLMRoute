@@ -17,7 +17,10 @@ Give llmroute a bigger job and it works like a small team:
 1. A **planner** model splits the job into 2 to 5 steps and says which steps depend on which.
 2. The **router** picks a model for every step: quick steps go to free local models, hard
    reasoning goes to a strong hosted model, and private steps never leave your computer.
-3. Steps that do not wait on each other **run at the same time**.
+3. Steps that do not wait on each other **run at the same time**, spread over providers
+   (for example Groq, Gemini, OpenRouter and your own GPU) so that free tiers' per-minute
+   limits are used side by side. A "too many requests" answer moves the step to another
+   provider, or waits briefly when every provider is busy.
 4. A **merger** model joins the step results into one answer.
 
 The dashboard's **Tasks** page follows a run live, as a step-by-step log: which model took
@@ -30,6 +33,7 @@ Try it without any models or keys:
 ```bash
 llmroute demo                       # dashboard with stand-in models at http://127.0.0.1:4000/
 llmroute run --demo "Compare SQLite and Postgres for a side project"
+llmroute check                      # with your keys: test every model with one tiny request
 llmroute run "your task"            # the real thing, with the models in your settings
 ```
 
