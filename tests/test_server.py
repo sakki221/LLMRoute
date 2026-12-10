@@ -176,3 +176,12 @@ def test_dashboard_and_ui_endpoints():
         assert ex["candidates"][0] == "ollama/llama3.1:8b"
         priv = c.post("/router/explain", json={"prompt": "a@b.com", "local_only": True}).json()
         assert priv["private"] and all("acme" not in x for x in priv["candidates"])
+
+
+def test_serve_passes_config_path(tmp_path, monkeypatch):
+    from llmroute.config import resolve_config_path
+
+    monkeypatch.chdir(tmp_path)
+    assert resolve_config_path() is None
+    (tmp_path / "router.yaml").write_text("prefer: local\n", encoding="utf-8")
+    assert resolve_config_path() == str((tmp_path / "router.yaml").resolve())

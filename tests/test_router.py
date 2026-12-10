@@ -112,3 +112,24 @@ def test_hosted_config_builds_registry():
     cfg = Config(models=[HostedModelCfg(id="openai/some-model", cost_in=1, cost_out=2)])
     reg = Registry(cfg, httpx.AsyncClient())
     assert reg._hosted["openai/some-model"].base_url == "https://api.openai.com/v1"
+
+
+def test_plain_summary_is_human_readable():
+    from llmroute.router import plain_summary
+
+    local = ModelInfo("ollama/qwen3:8b", "ollama", "qwen3:8b", "http://x/v1", True, capability=8)
+    from llmroute.models import Features
+
+    f = Features(tier="simple")
+    text = plain_summary(f, Prefs(), "auto", local, False)
+    assert text == "Looks like a quick question: qwen3:8b on this computer can handle it, for free."
+    f = Features(tier="simple", private=True, private_reasons=["email"])
+    assert plain_summary(f, Prefs(), "auto", local, False).startswith(
+        "Contains private details (email), so it stays on this computer"
+    )
+
+
+def test_decision_carries_a_summary():
+    d = route(req("What is the capital of France?"), Prefs(), make_registry(MODELS),
+              Config(), Health())
+    assert d.summary and "tier=" not in d.summary

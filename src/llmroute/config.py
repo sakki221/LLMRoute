@@ -55,8 +55,8 @@ class HostedModelCfg(BaseModel):
     context: int = 128_000
     vision: bool = False
     tools: bool = True
-    cost_in: float = 0.0
-    cost_out: float = 0.0
+    cost_in: float | None = None  # USD per million tokens; None = not set (treated as 0)
+    cost_out: float | None = None
     capability: float = 100.0
 
 
@@ -139,6 +139,14 @@ def load_dotenv(path: str | os.PathLike[str]) -> list[str]:
             os.environ[key] = value
             loaded.append(key)
     return loaded
+
+
+def resolve_config_path(path: str | os.PathLike[str] | None = None) -> str | None:
+    """The config file load_config would read, or None when it falls back to defaults."""
+    for c in [path, os.environ.get("LLMROUTE_CONFIG"), "router.yaml"]:
+        if c and Path(c).expanduser().is_file():
+            return str(Path(c).expanduser().resolve())
+    return None
 
 
 def load_config(path: str | os.PathLike[str] | None = None) -> Config:

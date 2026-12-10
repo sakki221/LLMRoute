@@ -130,22 +130,26 @@ def route(
         parts.append("local-only requested")
 
     ordered: list[ModelInfo] = []
+    how = ""
     # 1) user rules, first match wins
     for rule in config.rules:
         if _rule_matches(rule.when, f):
             ordered = [by_id[i] for i in rule.use if i in by_id]
             if ordered:
                 parts.append(f"rule matched ({rule.when or 'always'})")
+                how = "rule"
                 break
     # 2) tier mapping from config
     if not ordered and config.tiers.get(f.tier):
         ordered = [by_id[i] for i in config.tiers[f.tier] if i in by_id]
         if ordered:
             parts.append("tier mapping")
+            how = "tier"
     # 3) automatic ranking
     if not ordered:
         ordered = _rank(survivors, f.tier, prefs, health)
         parts.append(f"auto-ranked, prefer={prefs.prefer}")
+        how = "auto"
 
     # append configured fallbacks, then everything else eligible, without duplicates
     seen = {m.id for m in ordered}
@@ -159,11 +163,59 @@ def route(
             seen.add(m.id)
 
     parts.append(f"first choice {ordered[0].id}")
-    if ordered[0].capability < TIER_MIN_CAPABILITY[f.tier] and f.tier in ("complex", "reasoning"):
+    hard = f.tier in ("complex", "reasoning")
+    weak = hard and ordered[0].capability < TIER_MIN_CAPABILITY[f.tier]
+    if weak:
         parts.append("note: no available model is strong enough for this tier, using the best fit")
     if notes:
         parts.append("; ".join(notes))
-    return Decision(candidates=ordered, tier=f.tier, reason=", ".join(parts), private=private)
+    summary = plain_summary(f, prefs, how, ordered[0], weak)
+    return Decision(
+        candidates=ordered,
+        tier=f.tier,
+        reason=", ".join(parts),
+        private=private,
+        summary=summary,
+    )
+
+
+_TIER_WORDS = {
+    "simple": "Looks like a quick question",
+    "medium": "Looks like a medium-sized task",
+    "complex": "Looks like a big task",
+    "reasoning": "Needs careful reasoning",
+}
+
+
+def plain_summary(f: Features, prefs: Prefs, how: str, first: ModelInfo, weak: bool) -> str:
+    """The routing reason in plain words, for the dashboard and the X-Route-Summary header."""
+    where = "on this computer" if first.local else "hosted"
+    if f.private:
+        found = ", ".join(sorted(set(f.private_reasons)))
+        start = f"Contains private details ({found}), so it stays on this computer"
+    elif prefs.local_only:
+        start = "You asked to keep it on this computer"
+    else:
+        start = _TIER_WORDS.get(f.tier, "Routed")
+    if how == "rule":
+        why = f"a rule in your settings picks {first.name}"
+    elif how == "tier":
+        why = f"your settings send {f.tier} tasks to {first.name} ({where})"
+    elif prefs.prefer == "cheapest":
+        why = f"{first.name} is the cheapest model that can handle it"
+    elif prefs.prefer == "fastest":
+        why = f"{first.name} is the fastest model that can handle it"
+    elif prefs.prefer == "best":
+        why = f"{first.name} is the strongest model available"
+    elif first.local:
+        why = f"{first.name} on this computer can handle it, for free"
+    else:
+        why = f"no local model fits, so {first.name} (hosted) takes it"
+    text = f"{start}: {why}."
+    if weak:
+        text += " No available model is really strong enough, so this is the closest fit."
+    return text
+
 
 
 assert set(TIER_MIN_CAPABILITY) == set(TIERS)

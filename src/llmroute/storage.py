@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS decisions (
   tokens_est INTEGER,
   fallbacks INTEGER,
   latency_ms INTEGER,
-  status TEXT
+  status TEXT,
+  summary TEXT
 )
 """
 
@@ -33,6 +34,9 @@ class DecisionLog:
             path = str(p)
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.execute(_SCHEMA)
+        cols = {r[1] for r in self._db.execute("PRAGMA table_info(decisions)")}
+        if "summary" not in cols:  # logs written by older versions
+            self._db.execute("ALTER TABLE decisions ADD COLUMN summary TEXT")
         self._db.commit()
 
     def add(self, **row: Any) -> None:

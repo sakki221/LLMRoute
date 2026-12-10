@@ -23,6 +23,7 @@ class ModelInfo:
     cost_in: float = 0.0  # USD per million input tokens
     cost_out: float = 0.0  # USD per million output tokens
     capability: float = 7.0  # rough strength; roughly "billions of parameters"
+    cost_known: bool = True  # False when a hosted model's price was not set in config
 
 
 @dataclass
@@ -60,6 +61,7 @@ class Decision:
     tier: str
     reason: str
     private: bool = False
+    summary: str = ""  # the same reason in plain words, for people
 
 
 class NoRouteError(Exception):
