@@ -10,8 +10,10 @@ privacy:
 budget:
   max_cost_per_request_usd: 0.05
 
-# Built in: openai, anthropic, openrouter (keys read from OPENAI_API_KEY,
-# ANTHROPIC_API_KEY, OPENROUTER_API_KEY). Add your own OpenAI-compatible endpoints here.
+# Built in: openai, anthropic, openrouter, groq, gemini (keys read from OPENAI_API_KEY,
+# ANTHROPIC_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, GEMINI_API_KEY, from the environment or
+# a .env file next to this one). Add your own OpenAI-compatible endpoints here.
+# For a $0 setup, start from examples/router.free.yaml instead (docs/FREE_SETUP.md).
 providers:
   - name: openai
   # - name: mycompany

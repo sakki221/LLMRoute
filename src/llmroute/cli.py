@@ -1,4 +1,4 @@
-"""Command line: serve, models, explain, lab."""
+"""Command line: serve, models, explain, keys, remote-models, lab."""
 
 from __future__ import annotations
 
@@ -86,6 +86,60 @@ def _cmd_explain(args: argparse.Namespace) -> int:
     return asyncio.run(go())
 
 
+def _cmd_keys(args: argparse.Namespace) -> int:
+    """Show which providers have an API key set. Never prints a key."""
+    import os
+
+    from .config import BUILTIN_PROVIDERS
+
+    cfg = load_config(args.config)
+    extra = [p.name for p in cfg.providers if p.name not in BUILTIN_PROVIDERS]
+    names = list(BUILTIN_PROVIDERS) + extra
+    print(f"{'PROVIDER':12} {'KEY VARIABLE':22} STATUS")
+    for name in names:
+        p = cfg.provider(name)
+        env = p.api_key_env if p else None
+        status = "no key needed" if not env else ("set" if os.environ.get(env) else "missing")
+        print(f"{name:12} {env or '-':22} {status}")
+    used = sorted({m.id.partition("/")[0] for m in cfg.models})
+    if used:
+        print(f"\nProviders used by models in your config: {', '.join(used)}")
+    return 0
+
+
+def _cmd_remote_models(args: argparse.Namespace) -> int:
+    """List the model ids a hosted provider offers, so they can be copied into router.yaml."""
+    import os
+
+    cfg = load_config(args.config)
+    p = cfg.provider(args.provider)
+    if p is None or not p.base_url:
+        print(f"error: unknown provider {args.provider!r}. Add it under providers: in router.yaml.")
+        return 2
+    headers = {}
+    if p.api_key_env:
+        key = os.environ.get(p.api_key_env)
+        if not key:
+            print(f"error: {p.api_key_env} is not set. See docs/FREE_SETUP.md.")
+            return 2
+        headers["Authorization"] = f"Bearer {key}"
+    try:
+        r = httpx.get(f"{p.base_url.rstrip('/')}/models", headers=headers, timeout=20.0)
+        r.raise_for_status()
+    except httpx.HTTPError as e:
+        print(f"error: could not list models from {args.provider}: {e}")
+        return 1
+    ids = sorted(m.get("id", "") for m in r.json().get("data", []) if m.get("id"))
+    if args.free:
+        ids = [i for i in ids if i.endswith(":free")]
+    for i in ids:
+        # Gemini returns "models/<name>"; the chat endpoint wants just the name.
+        print(f"{args.provider}/{i.removeprefix('models/')}")
+    if not ids:
+        print("(no models returned)")
+    return 0
+
+
 def _cmd_lab(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -130,6 +184,16 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--prefer", choices=["local", "cheapest", "fastest", "best"])
     e.add_argument("--local-only", action="store_true")
     e.set_defaults(fn=_cmd_explain)
+
+    k = sub.add_parser("keys", help="show which providers have an API key set")
+    k.set_defaults(fn=_cmd_keys)
+
+    rm = sub.add_parser(
+        "remote-models", help="list model ids a hosted provider offers (to copy into router.yaml)"
+    )
+    rm.add_argument("provider", help="openai, anthropic, openrouter, groq, gemini, or your own")
+    rm.add_argument("--free", action="store_true", help="only OpenRouter's :free models")
+    rm.set_defaults(fn=_cmd_remote_models)
 
     lab = sub.add_parser("lab", help="evaluate routing strategies offline on RouterBench")
     lab.add_argument("--data", help="local routerbench .pkl or .parquet (default: download)")

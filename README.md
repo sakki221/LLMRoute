@@ -47,6 +47,11 @@ and runs the router on `http://127.0.0.1:4000/v1` while the window is open. Clos
 
 ## Quick start
 
+**No paid subscription needed.** [docs/FREE_SETUP.md](docs/FREE_SETUP.md) walks through a $0
+setup step by step: a local model with Ollama, plus free API keys from Groq, Google Gemini and
+OpenRouter, with a ready-to-copy config in [examples/router.free.yaml](examples/router.free.yaml).
+
+
 ```bash
 pip install -e .            # from a clone of this repo
 ollama pull llama3.1:8b     # or any local model you like
@@ -63,8 +68,10 @@ curl http://127.0.0.1:4000/v1/chat/completions \
 ```
 
 With no config file, llmroute discovers local models and uses them. To add hosted models,
-copy `router.example.yaml` to `router.yaml`, declare the models you want, and export the key
-(for example `OPENAI_API_KEY`).
+copy `router.example.yaml` (or `examples/router.free.yaml`) to `router.yaml`, declare the
+models you want, and put the keys in a `.env` file next to it (see `.env.example`).
+`llmroute keys` shows which keys are set, and `llmroute remote-models <provider>` lists the
+model ids a provider offers.
 
 ## Virtual models
 

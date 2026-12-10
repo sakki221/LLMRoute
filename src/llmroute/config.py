@@ -20,6 +20,12 @@ BUILTIN_PROVIDERS: dict[str, dict[str, str]] = {
         "base_url": "https://openrouter.ai/api/v1",
         "api_key_env": "OPENROUTER_API_KEY",
     },
+    # Free tiers available (no card needed at the time of writing). See docs/FREE_SETUP.md.
+    "groq": {"base_url": "https://api.groq.com/openai/v1", "api_key_env": "GROQ_API_KEY"},
+    "gemini": {
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "api_key_env": "GEMINI_API_KEY",
+    },
 }
 
 
@@ -110,12 +116,42 @@ class Config(BaseModel):
             raise ValueError(f"Unknown tier(s) in config: {bad}. Use one of {list(TIERS)}.")
 
 
+def load_dotenv(path: str | os.PathLike[str]) -> list[str]:
+    """Read KEY=value lines from a .env file into the environment.
+
+    Variables that are already set win, so a real environment variable always overrides the
+    file. Returns the names that were loaded (never the values). Lines starting with # and
+    blank lines are skipped; surrounding quotes and an optional `export ` are removed.
+    """
+    p = Path(path).expanduser()
+    if not p.is_file():
+        return []
+    loaded = []
+    for raw in p.read_text(encoding="utf-8-sig").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.removeprefix("export ").partition("=")
+        key, value = key.strip(), value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if key and key not in os.environ:
+            os.environ[key] = value
+            loaded.append(key)
+    return loaded
+
+
 def load_config(path: str | os.PathLike[str] | None = None) -> Config:
-    """Load config from a path, $LLMROUTE_CONFIG, ./router.yaml, or fall back to defaults."""
+    """Load config from a path, $LLMROUTE_CONFIG, ./router.yaml, or fall back to defaults.
+
+    API keys can live in a `.env` file in the current folder or next to the config file.
+    """
+    load_dotenv(".env")
     candidates = [path, os.environ.get("LLMROUTE_CONFIG"), "router.yaml"]
     for c in candidates:
         if c and Path(c).expanduser().is_file():
-            data = yaml.safe_load(Path(c).expanduser().read_text()) or {}
+            load_dotenv(Path(c).expanduser().parent / ".env")
+            data = yaml.safe_load(Path(c).expanduser().read_text(encoding="utf-8")) or {}
             cfg = Config.model_validate(data)
             cfg.validate_tiers()
             return cfg
