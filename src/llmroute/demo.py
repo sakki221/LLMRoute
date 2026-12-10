@@ -18,6 +18,7 @@ import httpx
 from fastapi import FastAPI, Request
 
 from .config import Config, DiscoveryCfg, HostedModelCfg, LogCfg, ProviderCfg
+from .lab.orch_eval import JUDGE_PROMPT
 from .orchestrator import MERGER_PROMPT, PLANNER_PROMPT
 
 BASE = "http://demo.llmroute"
@@ -88,6 +89,11 @@ def make_demo_app() -> FastAPI:
         await asyncio.sleep(SPEED.get(model, 1.0) * random.uniform(0.7, 1.3))
         if system == PLANNER_PROMPT:
             text = json.dumps(_plan_for(user))
+        elif system == JUDGE_PROMPT:
+            a, b = random.randint(5, 9), random.randint(5, 9)
+            better = "tie" if a == b else ("1" if a > b else "2")
+            text = json.dumps({"score_1": a, "score_2": b, "better": better,
+                               "why": "Demo judge: random scores."})
         elif system == MERGER_PROMPT:
             task = user.split("\n", 1)[0].removeprefix("Task: ")
             text = (f"[Demo answer from {model}] Here is a combined answer to “{task}”. "

@@ -96,6 +96,36 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return asyncio.run(go())
 
 
+def _cmd_orch_eval(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from .executor import Executor
+    from .lab import orch_eval
+
+    async def go() -> int:
+        if args.demo:
+            from .demo import demo_client, demo_config
+
+            cfg, client = demo_config(), demo_client()
+        else:
+            cfg, client = load_config(args.config), httpx.AsyncClient(timeout=180)
+        reg = Registry(cfg, client)
+        await reg.refresh()
+        health = Health()
+        tasks = orch_eval.load_tasks(Path(args.tasks))[: args.limit or None]
+        print(f"Evaluating {len(tasks)} tasks (two answers and one judgement each)...")
+        results = await orch_eval.evaluate(
+            tasks, reg, Executor(client, health), cfg, health,
+            strong=args.strong, judge=args.judge, seed=args.seed,
+        )
+        await client.aclose()
+        path = orch_eval.write(results, Path(args.out), demo=args.demo)
+        print(path.read_text(encoding="utf-8"))
+        return 0
+
+    return asyncio.run(go())
+
+
 def _cmd_app(args: argparse.Namespace) -> int:
     from .desktop import main as desktop_main
 
@@ -261,6 +291,16 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("task")
     rn.add_argument("--demo", action="store_true", help="use stand-in models")
     rn.set_defaults(fn=_cmd_run)
+
+    oe = sub.add_parser("orch-eval", help="compare split-and-route against one strong model")
+    oe.add_argument("--tasks", default="examples/orch_tasks.jsonl")
+    oe.add_argument("--strong", help="baseline model id (default: the strongest configured)")
+    oe.add_argument("--judge", help="judge model id (default: same as --strong)")
+    oe.add_argument("--limit", type=int, default=0, help="only the first N tasks")
+    oe.add_argument("--out", default="results/orchestration")
+    oe.add_argument("--seed", type=int, default=0)
+    oe.add_argument("--demo", action="store_true", help="use stand-in models")
+    oe.set_defaults(fn=_cmd_orch_eval)
 
     k = sub.add_parser("keys", help="show which providers have an API key set")
     k.set_defaults(fn=_cmd_keys)

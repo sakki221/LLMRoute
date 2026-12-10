@@ -106,3 +106,35 @@ def test_demo_client_only_intercepts_demo_hosts():
     client = demo_client()
     assert isinstance(client, httpx.AsyncClient)
     asyncio.run(client.aclose())
+
+
+def test_orchestration_eval_runs_in_demo_mode(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from llmroute.lab import orch_eval
+
+    monkeypatch.setattr("llmroute.demo.SPEED", {})
+    monkeypatch.setattr("asyncio.sleep", _fast_sleep(asyncio.sleep))
+    tasks = orch_eval.load_tasks(Path(__file__).parent.parent / "examples" / "orch_tasks.jsonl")
+    assert len(tasks) >= 10
+
+    async def go():
+        orch, client = await _demo_orchestrator()
+        res = await orch_eval.evaluate(tasks[:2], orch.registry, orch.executor, orch.config,
+                                       orch.health)
+        await client.aclose()
+        return res
+
+    results = asyncio.run(go())
+    assert [r.id for r in results] == [t["id"] for t in tasks[:2]]
+    assert all(r.verdict in {"orchestrated", "baseline", "tie"} for r in results)
+    assert all(r.baseline_model == "cloud/frontier-xl" for r in results)
+    text = orch_eval.write(results, tmp_path, demo=True).read_text()
+    assert "Demo run" in text and "Head to head" in text
+
+
+def test_judge_parsing_tolerates_prose():
+    from llmroute.lab.orch_eval import _parse_judge
+
+    assert _parse_judge('Sure: {"score_1": 7, "score_2": 8, "better": "2"} done')["better"] == "2"
+    assert _parse_judge("no json") == {}
