@@ -10,6 +10,35 @@ llmroute picks where the request goes. Every answer tells you which model was us
 > The **router lab** measures how well routing strategies work. See [docs/LAB.md](docs/LAB.md)
 > and [docs/PLAN.md](docs/PLAN.md).
 
+## Tasks: split a job across models
+
+Give llmroute a bigger job and it works like a small team:
+
+1. A **planner** model splits the job into 2 to 5 steps and says which steps depend on which.
+2. The **router** picks a model for every step: quick steps go to free local models, hard
+   reasoning goes to a strong hosted model, and private steps never leave your computer.
+3. Steps that do not wait on each other **run at the same time**.
+4. A **merger** model joins the step results into one answer.
+
+The dashboard's **Tasks** page shows this live: work flowing along the graph to each model,
+which models are busy, the running cost and how much stayed on your computer.
+
+![A task running in the dashboard](docs/img/task-run.gif)
+
+Try it without any models or keys:
+
+```bash
+llmroute demo                       # dashboard with stand-in models at http://127.0.0.1:4000/
+llmroute run --demo "Compare SQLite and Postgres for a side project"
+llmroute run "your task"            # the real thing, with the models in your settings
+```
+
+**Is splitting worth it?** `llmroute orch-eval` runs a task set both ways (split and routed,
+or the whole task sent to your strongest model) and has a judge model score the two answers
+blind. Real numbers need your own free keys (see [docs/FREE_SETUP.md](docs/FREE_SETUP.md)).
+Expect splitting to add the planner and merger calls on top, so it only pays off when the
+steps it moves to free local models are big enough to cover that.
+
 ## Router lab: does routing pay off?
 
 `llmroute lab` replays 36,497 RouterBench prompts that 11 models have already answered, and
@@ -112,7 +141,9 @@ on RouterBench, so a learned router is the planned replacement.
 ## API
 
 `POST /v1/chat/completions`, `GET /v1/models`, `GET /health`, `GET /router/models`,
-`GET /router/decisions`, `GET /router/stats`, `GET /router/config`, `POST /router/explain`. The decision log is a local SQLite file and never stores prompt text.
+`GET /router/decisions`, `GET /router/stats`, `GET /router/config`, `POST /router/explain`,
+`POST /router/tasks`, `GET /router/tasks`, `GET /router/tasks/{id}`, and
+`GET /router/tasks/{id}/events` (server-sent events while a task runs). The decision log is a local SQLite file and never stores prompt text.
 
 ## Development
 

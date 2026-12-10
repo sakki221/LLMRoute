@@ -39,6 +39,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     from .server import create_app
 
     cfg = demo_config()
+    cfg.server.host, cfg.server.port = args.host, args.port
     url = f"http://{args.host}:{args.port}"
     print(f"llmroute {__version__} DEMO MODE (stand-in models, no keys needed)")
     print(f"Dashboard: {url}/   API: {url}/v1")
