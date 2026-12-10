@@ -1,0 +1,57 @@
+# A $0 setup: a local model on your own GPU plus three free hosted tiers.
+# Copy to router.yaml (or %APPDATA%\LLMRoute\router.yaml for the desktop app).
+# Keys go in a .env file next to it; see docs/FREE_SETUP.md.
+#
+# Model ids change often. Before you start, check the current ones with:
+#   llmroute remote-models groq
+#   llmroute remote-models gemini
+#   llmroute remote-models openrouter --free
+# and replace the ids below if any are gone.
+
+prefer: local            # easy prompts stay on your laptop, for free and in private
+
+privacy:
+  default: allow-hosted
+  local_only_if: [secrets, pii]   # prompts with keys or personal data never leave your machine
+
+# Built-in providers, keys read from GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY.
+providers:
+  - name: groq
+  - name: gemini
+  - name: openrouter
+
+# Free hosted models. cost is 0 because the free tier costs nothing (it is rate limited
+# instead). capability is a rough strength guess used for ranking (local models are guessed
+# from their size, e.g. qwen3:8b -> 8).
+models:
+  - id: groq/openai/gpt-oss-120b            # very fast; ~30 requests/min, ~1,000/day free
+    context: 131072
+    capability: 70
+  - id: gemini/gemini-flash-latest          # Google's alias for the current Flash model
+    context: 1000000
+    vision: true
+    capability: 80
+  - id: openrouter/google/gemma-4-31b-it:free   # 50 free requests/day without credit
+    context: 131072
+    capability: 50
+
+# Where each difficulty tier goes. Anything not listed is ranked automatically.
+tiers:
+  simple: [ollama/qwen3:8b]
+  medium: [ollama/qwen3:8b, groq/openai/gpt-oss-120b]
+  complex: [groq/openai/gpt-oss-120b, gemini/gemini-flash-latest]
+  reasoning: [gemini/gemini-flash-latest, groq/openai/gpt-oss-120b]
+
+# If a free tier says "too many requests" (HTTP 429), the next model is tried, in this order.
+fallback:
+  - gemini/gemini-flash-latest
+  - groq/openai/gpt-oss-120b
+  - openrouter/google/gemma-4-31b-it:free
+  - ollama/qwen3:8b
+
+discovery:
+  enabled: true          # finds Ollama on http://localhost:11434 automatically
+
+server:
+  host: 127.0.0.1
+  port: 4000

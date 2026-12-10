@@ -7,7 +7,23 @@ Point any OpenAI-compatible app at `http://localhost:4000/v1`, use the model nam
 llmroute picks where the request goes. Every answer tells you which model was used and why.
 
 > **Status: early development (v0.1 dev).** The core router and dashboard work and are tested.
-> Embeddings, semantic routing and a learned router are planned. See [docs/PLAN.md](docs/PLAN.md).
+> The **router lab** measures how well routing strategies work. See [docs/LAB.md](docs/LAB.md)
+> and [docs/PLAN.md](docs/PLAN.md).
+
+## Router lab: does routing pay off?
+
+`llmroute lab` replays 36,497 RouterBench prompts that 11 models have already answered, and
+measures each routing strategy's cost and quality offline, over 5 seeds. Headline results:
+
+- The current keyword heuristic is **no better than random** mixing.
+- Small learned routers (TF-IDF or sentence embeddings, with ridge or nearest neighbours)
+  reach **95% of GPT-4's quality at about 22% of its cost** on familiar kinds of prompts.
+- On **task types they never saw**, they do worse than simply always using the best cheap
+  model (Yi-34B). A familiarity check spots ~70% of those prompts, but falling back to "the
+  best model on training data" only helps on 3 of 5 seeds. Details in
+  [docs/LAB.md](docs/LAB.md).
+
+![Cost vs quality](results/pareto_random.png)
 
 ## Why
 
@@ -31,6 +47,11 @@ and runs the router on `http://127.0.0.1:4000/v1` while the window is open. Clos
 
 ## Quick start
 
+**No paid subscription needed.** [docs/FREE_SETUP.md](docs/FREE_SETUP.md) walks through a $0
+setup step by step: a local model with Ollama, plus free API keys from Groq, Google Gemini and
+OpenRouter, with a ready-to-copy config in [examples/router.free.yaml](examples/router.free.yaml).
+
+
 ```bash
 pip install -e .            # from a clone of this repo
 ollama pull llama3.1:8b     # or any local model you like
@@ -47,8 +68,10 @@ curl http://127.0.0.1:4000/v1/chat/completions \
 ```
 
 With no config file, llmroute discovers local models and uses them. To add hosted models,
-copy `router.example.yaml` to `router.yaml`, declare the models you want, and export the key
-(for example `OPENAI_API_KEY`).
+copy `router.example.yaml` (or `examples/router.free.yaml`) to `router.yaml`, declare the
+models you want, and put the keys in a `.env` file next to it (see `.env.example`).
+`llmroute keys` shows which keys are set, and `llmroute remote-models <provider>` lists the
+model ids a provider offers.
 
 ## Virtual models
 
@@ -74,7 +97,8 @@ Per-request controls: `X-Route-Privacy: local-only`, `X-Route-Prefer: cheapest|f
 3. **Pick** using your rules, then your tier mapping, then automatic ranking by preference.
    Fallbacks are appended, and tried in order if a model errors or is too slow.
 
-The difficulty weights are first guesses and will be tuned with an evaluation set.
+The difficulty weights are first guesses. The router lab shows they do no better than random
+on RouterBench, so a learned router is the planned replacement.
 
 ## Limits you should know about
 
