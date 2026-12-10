@@ -102,6 +102,7 @@ class TaskRun:
     final: str = ""
     error: str | None = None
     finished: float | None = None
+    steps_seconds: float | None = None  # wall-clock time of the steps phase
     events: list[dict[str, Any]] = field(default_factory=list)
     listeners: list[asyncio.Queue] = field(default_factory=list, repr=False)
 
@@ -112,7 +113,18 @@ class TaskRun:
         d["cost_usd"] = round(self.total_cost(), 6)
         d["tokens"] = self.total_tokens()
         d["local_share"] = self.local_share()
+        d["steps_one_by_one_seconds"] = self.steps_one_by_one_seconds()
+        d["providers"] = self.providers()
         return d
+
+    def steps_one_by_one_seconds(self) -> float | None:
+        """How long the steps would have taken run one after another (sum of their times)."""
+        done = [s.latency_ms for s in self.steps if s.latency_ms is not None]
+        return round(sum(done) / 1000, 3) if done else None
+
+    def providers(self) -> list[str]:
+        parts = (self.planner, *self.steps, self.merger)
+        return sorted({p.model.split("/", 1)[0] for p in parts if p.model})
 
     def total_cost(self) -> float:
         return self.planner.cost_usd + self.merger.cost_usd + sum(s.cost_usd for s in self.steps)
@@ -179,6 +191,78 @@ def _cost(m: ModelInfo, tin: int, tout: int) -> float:
     return (tin * m.cost_in + tout * m.cost_out) / 1_000_000
 
 
+class ProviderPool:
+    """Shares out request slots per provider, so parallel steps spread across providers.
+
+    Free tiers limit requests and tokens per minute for each provider, and a laptop GPU can
+    only run one local model at a time. So when several steps are ready at once, each goes
+    to the acceptable model whose provider has the most room, instead of all queueing on
+    the first choice. "Acceptable" keeps quality and privacy: a model only stands in if it
+    is local or free, and at least about as strong as the first choice.
+    """
+
+    SPREAD_WITHIN = 5  # look this far down the candidate list
+    MIN_STRENGTH = 0.75  # a stand-in must be at least this strong relative to first choice
+
+    def __init__(self, config: Config, health: Health) -> None:
+        self.config = config
+        self.health = health
+        self.busy: dict[str, int] = {}
+        self._cond = asyncio.Condition()
+
+    def _free(self, m: ModelInfo) -> bool:
+        return self.busy.get(m.provider, 0) < self.config.max_concurrent(m.provider, m.local)
+
+    def options(self, candidates: list[ModelInfo]) -> list[ModelInfo]:
+        first = candidates[0]
+        out = [first]
+        for m in candidates[1 : self.SPREAD_WITHIN]:
+            no_cost = m.local or (m.cost_known and m.cost_in == 0 and m.cost_out == 0)
+            if no_cost and m.capability >= self.MIN_STRENGTH * first.capability:
+                out.append(m)
+        return out
+
+    def pick(self, candidates: list[ModelInfo]) -> ModelInfo | None:
+        opts = [m for m in self.options(candidates) if self.health.is_available(m.id)]
+        if not opts:  # everything acceptable is resting: take any model that can go now
+            opts = [m for m in candidates if self.health.is_available(m.id)] or candidates[:1]
+        ready = [m for m in opts if self._free(m)]
+        if not ready:
+            return None
+        # least busy provider first; ties keep the router's order
+        return min(ready, key=lambda m: (self.busy.get(m.provider, 0), opts.index(m)))
+
+    async def acquire(self, candidates: list[ModelInfo]) -> ModelInfo:
+        async with self._cond:
+            while True:
+                m = self.pick(candidates)
+                if m is not None:
+                    self.busy[m.provider] = self.busy.get(m.provider, 0) + 1
+                    return m
+                try:  # wake on a release, or re-check soon in case a rest period ended
+                    await asyncio.wait_for(self._cond.wait(), timeout=1.0)
+                except asyncio.TimeoutError:
+                    pass
+
+    async def release(self, m: ModelInfo) -> None:
+        async with self._cond:
+            self.busy[m.provider] = max(0, self.busy.get(m.provider, 0) - 1)
+            self._cond.notify_all()
+
+
+def _short(model_id: str) -> str:
+    return model_id.split("/", 1)[-1]
+
+
+def spread_note(first: ModelInfo, chosen: ModelInfo, health: Health) -> str:
+    if chosen.id == first.id:
+        return ""
+    if not health.is_available(first.id):
+        return (f" {_short(first.id)} hit its rate limit, so this went to {_short(chosen.id)}"
+                " instead.")
+    return f" To run at the same time as other steps, this went to {_short(chosen.id)}."
+
+
 class Orchestrator:
     def __init__(
         self, registry: Registry, executor: Executor, config: Config, health: Health
@@ -189,6 +273,7 @@ class Orchestrator:
         self.health = health
         self.runs: dict[str, TaskRun] = {}
         self._tasks: set[asyncio.Task] = set()
+        self.pool = ProviderPool(config, health)
 
     # ----- public API -----
     def start(self, task: str, prefs: Prefs | None = None) -> TaskRun:
@@ -243,22 +328,29 @@ class Orchestrator:
         return route(f, prefs, self.registry, self.config, self.health)
 
     async def _call(
-        self, decision: Decision, messages: list[dict[str, str]]
+        self, decision: Decision, chosen: ModelInfo, messages: list[dict[str, str]]
     ) -> tuple[ModelInfo, int, str, int, int, int]:
+        """Call the chosen model; on failure the router's other candidates are tried."""
         body = {"messages": messages, "stream": False}
-        result = await self.executor.run(decision.candidates, body)
+        order = [chosen] + [m for m in decision.candidates if m.id != chosen.id]
+        t = time.monotonic()
+        try:
+            result = await self.executor.run(order, body)
+        finally:
+            await self.pool.release(chosen)
         text, tin, tout = _usage(result.body)
-        return result.model, result.fallbacks, text, tin, tout, int(result.latency_s * 1000)
+        return result.model, result.fallbacks, text, tin, tout, int((time.monotonic() - t) * 1000)
 
     async def _stage(
         self, run: TaskRun, stage: Stage, name: str, decision: Decision, messages: list
     ) -> str:
+        chosen = await self.pool.acquire(decision.candidates)
         stage.status = "running"
-        stage.model, stage.local = decision.candidates[0].id, decision.candidates[0].local
-        stage.summary = decision.summary
+        stage.model, stage.local = chosen.id, chosen.local
+        stage.summary = decision.summary + spread_note(decision.candidates[0], chosen, self.health)
         self._emit(run, f"{name}_started", model=stage.model, local=stage.local,
                    summary=stage.summary)
-        m, _fb, text, tin, tout, ms = await self._call(decision, messages)
+        m, _fb, text, tin, tout, ms = await self._call(decision, chosen, messages)
         stage.model, stage.local = m.id, m.local
         stage.tokens_in, stage.tokens_out, stage.latency_ms = tin, tout, ms
         stage.cost_usd = _cost(m, tin, tout)
@@ -309,12 +401,16 @@ class Orchestrator:
                 content = STEP_PROMPT.format(task=run.task, prompt=s.prompt)
                 if context:
                     content += f"\n\nResults from earlier steps:\n{context}"
+                d = decisions[s.id]
+                chosen = await self.pool.acquire(d.candidates)
+                s.model, s.local = chosen.id, chosen.local
+                s.summary = d.summary + spread_note(d.candidates[0], chosen, self.health)
                 s.status = "running"
                 self._emit(run, "step_started", step=s.id, model=s.model, local=s.local,
                            summary=s.summary)
                 try:
                     m, fb, text, tin, tout, ms = await self._call(
-                        decisions[s.id], [{"role": "user", "content": content}]
+                        d, chosen, [{"role": "user", "content": content}]
                     )
                     s.model, s.local, s.fallbacks = m.id, m.local, fb
                     s.output, s.tokens_in, s.tokens_out, s.latency_ms = text, tin, tout, ms
@@ -329,7 +425,9 @@ class Orchestrator:
                 finally:
                     done[s.id].set()
 
+            t0 = time.monotonic()
             await asyncio.gather(*(work(s) for s in run.steps))
+            run.steps_seconds = round(time.monotonic() - t0, 3)
 
             # 4) merge (one step needs no merge)
             ok = [s for s in run.steps if s.status == "done"]
@@ -360,4 +458,7 @@ class Orchestrator:
             self._emit(run, "finished", status=run.status, error=run.error, final=run.final,
                        cost_usd=round(run.total_cost(), 6), tokens=run.total_tokens(),
                        local_share=run.local_share(),
-                       seconds=round(run.finished - run.created, 2))
+                       seconds=round(run.finished - run.created, 2),
+                       steps_seconds=run.steps_seconds,
+                       steps_one_by_one_seconds=run.steps_one_by_one_seconds(),
+                       providers=run.providers())

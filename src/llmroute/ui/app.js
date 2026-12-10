@@ -380,8 +380,7 @@ async function renderSettings() {
   ];
 }
 
-/* ---------- tasks: split a job, route each step, watch it run ---------- */
-const SVG_NS = "http://www.w3.org/2000/svg";
+/* ---------- tasks: split a job, route each step, follow it as a log ---------- */
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
 const EXAMPLES = [
   "Compare SQLite and Postgres for a small side project and recommend one",
@@ -389,421 +388,235 @@ const EXAMPLES = [
   "Write a polite email declining a job offer, and explain the tone you chose",
   "Explain overfitting to a beginner, with one example and one way to fix it",
 ];
-const NODE_H = 104;
-
-function svg(tag, attrs) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
-  return el;
-}
+let freshRun = null; // the run this browser just started, so its answer streams in
 const shortModel = (id) => (id ? id.split("/").slice(1).join("/") || id : "");
 const where = (local) => (local == null ? "" : local ? "local" : "hosted");
+const ICON_OK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5" stroke-width="1.3"/><path d="M5.3 8.2l1.8 1.8 3.6-3.8"/></svg>';
+const ICON_X = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6.5" stroke-width="1.3"/><path d="M6 6l4 4M10 6l-4 4"/></svg>';
+function statusIcon(status) {
+  const s = status === "ok" ? "done" : ["planning", "merging"].includes(status) ? "running" : status || "pending";
+  const el = h("span", { class: `si ${s}`, "aria-label": s });
+  if (s === "done") el.innerHTML = ICON_OK;
+  if (s === "failed") el.innerHTML = ICON_X;
+  return el;
+}
 
 function renderTasks() {
-  const ui = {};
-  let source = null;
-  let st = null; // the run being shown
-  let tick = null;
-  let models = [];
-  cleanup = () => { if (source) source.close(); clearInterval(tick); };
+  const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id");
+  return id ? taskDetail(id) : taskHome();
+}
 
-  /* form */
-  const box = h("textarea", { id: "task", placeholder: "Describe a job, for example: compare two databases for my side project and recommend one." });
-  const prefer = h("select", { id: "t-prefer" },
-    h("option", { value: "" }, "Use my default"), h("option", { value: "local" }, "Prefer local"),
+function taskHome() {
+  const box = h("textarea", { id: "task", rows: 3, "aria-label": "Task", placeholder: "Describe a job for your models…" });
+  const prefer = h("select", { "aria-label": "Preference" },
+    h("option", { value: "" }, "Default routing"), h("option", { value: "local" }, "Prefer local"),
     h("option", { value: "cheapest" }, "Prefer cheapest"), h("option", { value: "best" }, "Prefer best"));
   const localOnly = h("input", { type: "checkbox" });
-  const runBtn = h("button", { class: "btn btn-primary", type: "button" }, "Run task");
-  const chips = EXAMPLES.map((t) => h("button", { class: "chip", type: "button", onclick: () => { box.value = t; box.focus(); } }, t.length > 48 ? t.slice(0, 46) + "…" : t));
-  const formErr = h("div");
-
-  runBtn.addEventListener("click", async () => {
+  const runBtn = h("button", { class: "btn btn-primary send", type: "button", title: "Run task", "aria-label": "Run task" });
+  runBtn.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5"/></svg>';
+  const err = h("div");
+  const run = async () => {
     const task = box.value.trim();
     if (!task) { box.focus(); return; }
     runBtn.disabled = true;
-    formErr.replaceChildren();
     try {
       const r = await api("/router/tasks", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ task, prefer: prefer.value || null, local_only: localOnly.checked }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error?.message || `Request failed (${r.status})`);
-      open(j.id, true);
+      freshRun = j.id;
+      location.hash = `#/tasks?id=${j.id}`;
     } catch (e) {
-      formErr.replaceChildren(h("div", { class: "error", style: "margin-top:12px" }, e.message));
+      err.replaceChildren(h("div", { class: "error", style: "margin-top:10px" }, e.message));
       runBtn.disabled = false;
     }
-  });
+  };
+  runBtn.addEventListener("click", run);
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run(); });
 
-  const form = h("section", { class: "card task-form" },
-    h("div", { class: "card-head" }, h("h2", null, "Give LLMRoute a job"),
-      h("span", { class: "muted small" }, "It splits the job into steps, sends each step to the model that fits, runs them side by side, then joins the answers.")),
-    h("div", { class: "card-body" },
-      box,
-      h("div", { class: "examples" }, h("span", { class: "muted small" }, "Try:"), chips),
-      h("div", { class: "controls" },
-        h("div", { class: "field" }, h("label", { for: "t-prefer" }, "Preference"), prefer),
-        h("label", { class: "check" }, localOnly, "Keep everything on this computer"),
-        h("span", { class: "spacer" }), runBtn),
-      formErr));
+  const composer = h("div", null,
+    h("div", { class: "composer" }, box,
+      h("div", { class: "composer-bar" }, prefer, h("label", { class: "check" }, localOnly, "Keep on this computer"), h("span", { class: "spacer" }), runBtn)),
+    h("div", { class: "examples" }, EXAMPLES.map((t) => h("button", { class: "chip", type: "button", onclick: () => { box.value = t; box.focus(); } }, t))),
+    h("p", { class: "composer-hint" }, "A planner splits the job into steps, each step goes to the model that fits it, independent steps run at the same time, and one model writes the final answer."),
+    err);
 
-  /* live stage */
-  ui.state = h("span", { class: "run-state" }, h("span", { class: "rs-dot" }), h("span", null, "Idle"));
-  ui.taskText = h("span", { class: "task-text" }, "");
-  ui.graph = h("div", { class: "graph" });
-  ui.dock = h("div", { class: "dock" });
-  ui.metrics = h("div", { class: "metrics" });
-  ui.stage = h("section", { class: "stage", hidden: true },
-    h("div", { class: "stage-head" }, h("h2", null, "Live run"), ui.taskText, ui.state),
-    h("div", { class: "graph-scroll" }, ui.graph), ui.dock, ui.metrics);
-  ui.reply = h("div", { class: "reply" });
-  ui.answer = h("section", { class: "card", hidden: true },
-    h("div", { class: "card-head" }, h("h2", null, "Final answer")), h("div", { class: "answer" }, ui.reply));
-  ui.steps = h("div", { class: "steps-detail" });
-  ui.stepsCard = h("section", { class: "card", hidden: true },
-    h("div", { class: "card-head" }, h("h2", null, "Who did what, and why")), h("div", { class: "card-body" }, ui.steps));
-  ui.list = h("div", { class: "task-list" });
-  const recent = h("section", { class: "card" },
-    h("div", { class: "card-head", style: "padding-bottom:12px" }, h("h2", null, "Recent tasks"), h("span", { class: "muted small" }, "Kept until the router restarts")),
-    ui.list);
-
-  async function loadList() {
+  const list = h("div", { class: "task-list" });
+  const load = async () => {
     try {
       const runs = await getJSON("/router/tasks");
-      ui.list.replaceChildren(...(runs.length ? runs.slice(0, 8).map((r) =>
-        h("button", { class: "task-item", type: "button", onclick: () => open(r.id, false) },
-          h("span", { class: "t" }, r.task),
-          h("span", { class: "muted small num" }, `${r.steps} steps · ${fmtUsd(r.cost_usd)}${r.local_share != null ? ` · ${Math.round(r.local_share * 100)}% local` : ""}`),
-          statusPill(r.status === "done" ? "ok" : r.status === "failed" ? "failed" : r.status))) :
-        [h("div", { class: "empty" }, h("p", null, "No tasks yet. Pick an example above to watch one run."))]));
-    } catch { /* the list is a nice-to-have */ }
-  }
+      list.replaceChildren(...(runs.length ? runs.slice(0, 20).map((r) =>
+        h("button", { class: "task-item", type: "button", onclick: () => { location.hash = `#/tasks?id=${r.id}`; } },
+          statusIcon(r.status),
+          h("span", { class: "t" }, r.task,
+            h("span", { class: "sub num" }, [`${r.steps} steps`, fmtUsd(r.cost_usd), r.local_share != null ? `${Math.round(r.local_share * 100)}% on this computer` : null].filter(Boolean).join(" · "))),
+          h("span", { class: "when num" }, fmtTime(r.created)))) :
+        [h("div", { class: "empty" }, h("p", null, "No tasks yet. Pick an example above to see one run."))]));
+    } catch { /* keep the last list */ }
+  };
+  load();
+  const poll = setInterval(load, 3000);
+  cleanup = () => clearInterval(poll);
+  return [composer, h("div", { class: "section-title" }, "Recent tasks"), list];
+}
 
-  getJSON("/router/models").then((m) => { models = m; }).catch(() => {});
-  loadList();
+function taskDetail(id) {
+  const fresh = freshRun === id;
+  const st = { id, status: "planning", steps: [], planner: { status: "pending" }, merger: { status: "pending" } };
+  const title = h("h2", null, "Loading…");
+  const meta = h("div", { class: "task-meta" });
+  const flow = h("div", { class: "flow" });
+  const log = h("div", { class: "log" });
+  const answer = h("div", { class: "answer-block", hidden: true }, h("h3", null, "Answer"));
+  const answerText = h("div", { class: "answer-text" });
+  answer.append(answerText);
+  const summary = h("div", { class: "summary-row", hidden: true });
 
-  /* open a run and follow its events */
-  function open(id, fresh) {
-    if (source) source.close();
-    clearInterval(tick);
-    st = { id, fresh, status: "planning", steps: [], planner: { status: "pending" }, merger: { status: "pending" }, nodes: {}, edges: [] };
-    ui.stage.hidden = false;
-    ui.answer.hidden = true;
-    ui.stepsCard.hidden = true;
-    ui.reply.textContent = "";
-    layout();
-    ui.stage.scrollIntoView({ behavior: REDUCED.matches ? "auto" : "smooth", block: "start" });
-    source = new EventSource(`/router/tasks/${id}/events`);
-    source.onmessage = (m) => apply(JSON.parse(m.data));
-    source.onerror = () => { if (st && st.finished) source.close(); };
-    tick = setInterval(paintMetrics, 100);
-  }
+  const source = new EventSource(`/router/tasks/${id}/events`);
+  const tick = setInterval(paintMeta, 100);
+  cleanup = () => { source.close(); clearInterval(tick); };
+  source.onmessage = (m) => apply(JSON.parse(m.data));
+  source.onerror = () => {
+    if (!st.created) { title.textContent = "This task is no longer available."; meta.replaceChildren(h("a", { href: "#/tasks" }, "Back to tasks")); }
+    source.close(); clearInterval(tick);
+  };
 
   function apply(e) {
-    const s = st;
-    if (!s || e.run !== s.id) return;
-    const step = e.step && s.steps.find((x) => x.id === e.step);
+    const step = e.step && st.steps.find((x) => x.id === e.step);
     switch (e.type) {
-      case "created": s.task = e.task; s.private = e.private; s.created = e.ts; break;
-      case "planner_started": case "merger_started": {
-        const stg = s[e.type.split("_")[0]];
-        Object.assign(stg, { status: "running", model: e.model, local: e.local, summary: e.summary, started: e.ts });
-        if (e.type === "merger_started") s.status = "merging";
+      case "created": st.task = e.task; st.private = e.private; st.created = e.ts; break;
+      case "planner_started": case "merger_started":
+        Object.assign(st[e.type.split("_")[0]], { status: "running", model: e.model, local: e.local, summary: e.summary });
+        if (e.type === "merger_started") st.status = "merging";
         break;
-      }
       case "planner_done": case "merger_done":
-        Object.assign(s[e.type.split("_")[0]], { status: "done", model: e.model, local: e.local, latency_ms: e.latency_ms, tokens: e.tokens, cost_usd: e.cost_usd });
+        Object.assign(st[e.type.split("_")[0]], { status: "done", model: e.model, local: e.local, latency_ms: e.latency_ms, tokens: e.tokens, cost_usd: e.cost_usd });
         break;
-      case "plan":
-        s.steps = e.steps.map((x) => ({ ...x }));
-        s.status = "running";
-        layout();
-        break;
-      case "step_started": Object.assign(step, { status: "running", model: e.model, local: e.local, started: e.ts }); break;
-      case "step_done":
-        Object.assign(step, { status: "done", model: e.model, local: e.local, latency_ms: e.latency_ms, tokens: e.tokens, cost_usd: e.cost_usd, fallbacks: e.fallbacks, preview: e.preview });
-        break;
+      case "plan": st.steps = e.steps.map((x) => ({ ...x })); st.status = "running"; break;
+      case "step_started": Object.assign(step, { status: "running", model: e.model, local: e.local, summary: e.summary || step.summary }); break;
+      case "step_done": Object.assign(step, { status: "done", model: e.model, local: e.local, latency_ms: e.latency_ms, tokens: e.tokens, cost_usd: e.cost_usd, fallbacks: e.fallbacks, preview: e.preview }); break;
       case "step_failed": Object.assign(step, { status: "failed", error: e.error }); break;
       case "finished":
-        Object.assign(s, { status: e.status, error: e.error, final: e.final, finished: e.ts, cost: e.cost_usd, tokens: e.tokens, local_share: e.local_share });
-        source.close();
-        clearInterval(tick);
-        runBtn.disabled = false;
+        Object.assign(st, { status: e.status, error: e.error, final: e.final, finished: e.ts, cost: e.cost_usd, tokens: e.tokens, local_share: e.local_share,
+          stepsS: e.steps_seconds, oneByOneS: e.steps_one_by_one_seconds, providers: e.providers || [] });
+        source.close(); clearInterval(tick);
         showAnswer();
-        loadList();
         break;
     }
     paint();
   }
 
-  /* layout: planner, then steps by how many steps they wait on, then merger, then answer */
-  function layout() {
-    const s = st;
-    const depth = {};
-    const byId = Object.fromEntries(s.steps.map((x) => [x.id, x]));
-    const d = (x) => depth[x.id] ?? (depth[x.id] = x.depends_on.length ? 1 + Math.max(...x.depends_on.map((p) => (byId[p] ? d(byId[p]) : 0))) : 0);
-    s.steps.forEach(d);
-    const stepCols = s.steps.length ? Math.max(...Object.values(depth)) + 1 : 1;
-    const cols = [[{ key: "planner", kind: "Planner" }]];
-    if (!s.steps.length) cols.push([{ key: "ghost", kind: "Steps" }]);
-    else for (let c = 0; c < stepCols; c++) cols.push(s.steps.filter((x) => depth[x.id] === c).map((x) => ({ key: x.id, kind: "Step", step: x })));
-    if (s.steps.length !== 1) cols.push([{ key: "merger", kind: "Merger" }]);
-    cols.push([{ key: "answer", kind: "Answer" }]);
+  const parts = () => [st.planner, ...st.steps, st.merger].filter((p) => p.model);
 
-    const width = Math.max(ui.graph.parentElement.clientWidth || 1100, cols.length * 172);
-    const colW = width / cols.length;
-    const nodeW = Math.min(196, colW - 34);
-    const rows = Math.max(...cols.map((c) => c.length));
-    const height = rows * (NODE_H + 22) + 40;
-    ui.graph.style.width = width + "px";
-    ui.graph.style.height = height + "px";
-
-    const old = s.nodes;
-    s.nodes = {};
-    const pos = {};
-    const kids = [];
-    cols.forEach((col, ci) => {
-      const top = (height - col.length * (NODE_H + 22) + 22) / 2;
-      col.forEach((n, ri) => {
-        const x = ci * colW + (colW - nodeW) / 2;
-        const y = top + ri * (NODE_H + 22);
-        pos[n.key] = { x, y, w: nodeW };
-        const el = old[n.key] && old[n.key].isConnected && n.key !== "ghost" ? old[n.key] : buildNode(n);
-        if (!old[n.key] && n.key !== "planner" && !REDUCED.matches) {
-          el.classList.add("appear");
-          el.style.animationDelay = `${ri * 70 + (ci - 1) * 90}ms`;
-        }
-        el.style.cssText += `;left:${x}px;top:${y}px;width:${nodeW}px`;
-        s.nodes[n.key] = el;
-        kids.push(el);
-      });
-    });
-
-    // edges
-    const edges = [];
-    const add = (from, to) => edges.push({ from, to });
-    if (!s.steps.length) { add("planner", "ghost"); add("ghost", "merger"); }
-    for (const x of s.steps) {
-      if (!x.depends_on.length) add("planner", x.id);
-      for (const p of x.depends_on) add(p, x.id);
-      if (!s.steps.some((y) => y.depends_on.includes(x.id))) add(x.id, pos.merger ? "merger" : "answer");
-    }
-    if (pos.merger) add("merger", "answer");
-
-    const g = svg("svg", { class: "edges", width, height, viewBox: `0 0 ${width} ${height}` });
-    const defs = svg("defs");
-    const grad = svg("linearGradient", { id: "flow-grad", x1: "0", x2: "1", y1: "0", y2: "0" });
-    grad.append(svg("stop", { offset: "0", "stop-color": "#22d3ee" }), svg("stop", { offset: "1", "stop-color": "#a78bfa" }));
-    const glow = svg("filter", { id: "glow", x: "-50%", y: "-50%", width: "200%", height: "200%" });
-    glow.append(svg("feGaussianBlur", { stdDeviation: "2.2", result: "b" }));
-    const merge = svg("feMerge");
-    merge.append(svg("feMergeNode", { in: "b" }), svg("feMergeNode", { in: "SourceGraphic" }));
-    glow.append(merge);
-    defs.append(grad, glow);
-    g.append(defs);
-    s.edges = edges.map((e, i) => {
-      const a = pos[e.from], b = pos[e.to];
-      const x1 = a.x + a.w, y1 = a.y + NODE_H / 2, x2 = b.x, y2 = b.y + NODE_H / 2;
-      const mid = (x2 - x1) / 2;
-      const path = svg("path", { id: `edge-${i}`, class: "edge", d: `M${x1},${y1} C${x1 + mid},${y1} ${x2 - mid},${y2} ${x2},${y2}` });
-      g.append(path);
-      return { ...e, path, id: `edge-${i}`, particles: null };
-    });
-    ui.graph.replaceChildren(g, ...kids);
-  }
-
-  function buildNode(n) {
-    const meta = h("span", { class: "n-meta" });
-    const model = h("div", { class: "n-model" });
-    const check = svg("svg", { class: "n-check", viewBox: "0 0 16 16" });
-    check.append(svg("path", { d: "M3 8.5l3.2 3L13 4.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
-    const title = {
-      planner: "Planning the steps",
-      ghost: "Waiting for the plan",
-      merger: "Joining results",
-      answer: "Final answer",
-    }[n.key] || n.step.title;
-    const el = h("div", { class: `node ${n.key === "answer" || n.key === "planner" ? "terminal" : ""} pending` },
-      h("div", { class: "n-kind" }, n.step ? `Step ${n.step.id.replace(/^s/, "")}` : n.kind),
-      h("div", { class: "n-title", title }, title),
-      model,
-      h("div", { class: "n-foot" }, meta, check));
-    el._meta = meta; el._model = model;
-    return el;
-  }
-
-  function nodeState(key) {
-    const s = st;
-    if (key === "planner" || key === "merger") return s[key];
-    if (key === "ghost") return { status: "pending" };
-    if (key === "answer") return { status: s.finished ? (s.status === "done" ? "done" : "failed") : "pending" };
-    return s.steps.find((x) => x.id === key) || { status: "pending" };
-  }
-
-  function paint() {
-    const s = st;
-    for (const [key, el] of Object.entries(s.nodes)) {
-      const n = nodeState(key);
-      const was = el.dataset.status;
-      const kind = where(n.local);
-      el.classList.remove("pending", "running", "done", "failed", "skipped", "local", "hosted");
-      el.classList.add(n.status || "pending");
-      if (kind) el.classList.add(kind);
-      if (was !== "done" && n.status === "done" && !REDUCED.matches && s.fresh) {
-        el.classList.add("flash");
-        setTimeout(() => el.classList.remove("flash"), 800);
-      }
-      el.dataset.status = n.status;
-      el.setAttribute("aria-label", `${el.querySelector(".n-title").textContent}: ${n.status}${n.model ? ", " + n.model : ""}`);
-      if (key === "answer") {
-        el._model.textContent = s.finished ? (s.status === "done" ? "Ready" : "Failed") : "";
-        el._meta.textContent = s.finished && s.cost != null ? fmtUsd(s.cost) : "";
-      } else if (n.model) {
-        el._model.replaceChildren(h("span", { class: `pill ${kind}`, title: n.model }, h("span", { class: "pdot" }), shortModel(n.model)));
-        el._meta.replaceChildren(n.status === "running"
-          ? h("span", { class: "thinking", "aria-hidden": "true" }, h("i"), h("i"), h("i"))
-          : n.latency_ms != null ? fmtMs(n.latency_ms) : n.status === "failed" ? "Failed" : "");
-      } else if (key === "merger" && n.status === "skipped") {
-        el._meta.textContent = "Not needed";
-      }
-    }
-    for (const e of s.edges) {
-      const to = nodeState(e.to);
-      const from = nodeState(e.from);
-      const active = to.status === "running" && (from.status === "done" || e.from === "planner");
-      const flowing = active;
-      e.path.classList.toggle("active", flowing);
-      e.path.classList.toggle("done", to.status === "done" || (e.to === "answer" && from.status === "done"));
-      e.path.classList.remove("local", "hosted");
-      const kind = where(to.local ?? from.local);
-      if (kind) e.path.classList.add(kind);
-      particles(e, flowing);
-    }
-    ui.taskText.textContent = s.task || "";
-    ui.taskText.title = s.task || "";
-    const label = { planning: "Planning", running: "Working", merging: "Joining results", done: "Done", failed: "Failed" }[s.status] || s.status;
-    ui.state.className = `run-state ${s.finished ? s.status : "live"}`;
-    ui.state.lastChild.textContent = label;
-    ui.stage.classList.toggle("live", !s.finished && !REDUCED.matches);
-    paintDock();
-    paintMetrics();
-    paintSteps();
-  }
-
-  /* little lights that travel along an edge while work flows through it */
-  function particles(e, on) {
-    if (REDUCED.matches) return;
-    if (on && !e.particles) {
-      e.particles = [0, 1, 2].map((i) => {
-        const c = svg("circle", { r: i === 0 ? 3.2 : 2.2, class: "particle", opacity: i === 0 ? 1 : 0.7 });
-        const m = svg("animateMotion", { dur: "1.3s", repeatCount: "indefinite", begin: `${i * 0.43}s`, calcMode: "spline", keyTimes: "0;1", keySplines: "0.4 0 0.6 1" });
-        const mp = svg("mpath");
-        mp.setAttributeNS("http://www.w3.org/1999/xlink", "href", "#" + e.id);
-        mp.setAttribute("href", "#" + e.id);
-        m.append(mp);
-        c.append(m);
-        e.path.parentNode.append(c);
-        return c;
-      });
-    } else if (!on && e.particles) {
-      e.particles.forEach((c) => c.remove());
-      e.particles = null;
-    }
-  }
-
-  function parts() {
-    const s = st;
-    return [s.planner, ...s.steps, s.merger].filter((p) => p && p.model);
-  }
-
-  function paintDock() {
-    const used = parts();
-    const ids = [...new Set([...models.map((m) => m.id), ...used.map((p) => p.model)])];
-    const total = used.length || 1;
-    ui.dock.replaceChildren(...ids.map((id) => {
-      const m = models.find((x) => x.id === id) || { id, local: used.find((p) => p.model === id)?.local };
-      const mine = used.filter((p) => p.model === id);
-      const busy = mine.some((p) => p.status === "running");
-      const cost = mine.reduce((a, p) => a + (p.cost_usd || 0), 0);
-      return h("div", { class: `bay ${m.local ? "local" : "hosted"} ${busy ? "busy" : ""}` },
-        h("div", { class: "b-top" }, h("span", { class: "b-led" }), h("span", { class: "b-name", title: id }, shortModel(id))),
-        h("div", { class: "b-sub" }, h("span", null, m.local ? "This computer" : "Hosted"),
-          h("span", { class: "num" }, mine.length ? `${mine.length} job${mine.length > 1 ? "s" : ""} · ${m.local ? "free" : fmtUsd(cost)}` : "idle")),
-        h("div", { class: "b-meter" }, h("i", { style: `width:${(mine.length / total) * 100}%` })));
-    }));
-  }
-
-  function paintMetrics() {
-    const s = st;
-    if (!s) return;
+  function paintMeta() {
+    if (!st.created) return;
+    const end = st.finished || Date.now() / 1000;
     const p = parts();
-    const done = s.steps.filter((x) => x.status === "done").length;
-    const cost = s.cost ?? p.reduce((a, x) => a + (x.cost_usd || 0), 0);
-    const tokens = s.tokens ?? p.reduce((a, x) => a + (x.tokens || 0), 0);
-    const tl = p.reduce((a, x) => a + (x.local ? x.tokens || 0 : 0), 0);
-    const share = s.local_share ?? (tokens ? tl / tokens : null);
-    const end = s.finished || Date.now() / 1000;
-    const secs = s.created ? Math.max(0, end - s.created) : 0;
-    const metric = (label, value, extra) => h("div", { class: "metric" }, h("div", { class: "m-label" }, label), h("div", { class: "m-value num" }, value), extra);
-    const pct = share == null ? 0 : Math.round(share * 100);
-    ui.metrics.replaceChildren(
-      metric("Steps done", s.steps.length ? `${done} / ${s.steps.length}` : "–"),
-      metric("Time", secs.toFixed(1) + " s"),
-      metric("Cost", fmtUsd(cost)),
-      metric("On this computer", share == null ? "–" : pct + "%",
-        h("div", { class: "split-bar", title: "Share of tokens: green is local, violet is hosted" },
-          h("span", { class: "l", style: `width:${pct}%` }), h("span", { class: "h", style: `width:${share == null ? 0 : 100 - pct}%` }))),
-      metric("Tokens", fmtInt(tokens)));
+    const cost = st.cost ?? p.reduce((a, x) => a + (x.cost_usd || 0), 0);
+    const label = { planning: "Planning", running: "Working", merging: "Writing the answer", done: "Done", failed: "Failed" }[st.status] || st.status;
+    meta.replaceChildren(...[
+      h("span", { class: "state" }, statusIcon(st.status), label),
+      h("span", { class: "num" }, `${Math.max(0, end - st.created).toFixed(1)} s`),
+      st.steps.length ? h("span", { class: "num" }, `${st.steps.filter((x) => x.status === "done").length} of ${st.steps.length} steps`) : null,
+      h("span", { class: "num" }, fmtUsd(cost)),
+      st.private ? h("span", null, "Private, kept on this computer") : null].filter(Boolean));
   }
 
-  function paintSteps() {
-    const s = st;
-    if (!s.steps.length) return;
-    ui.stepsCard.hidden = false;
-    const all = [
-      { idx: "P", title: "Plan the job", ...s.planner, summary: s.planner.summary },
-      ...s.steps.map((x) => ({ idx: x.id.replace(/^s/, ""), ...x })),
-      ...(s.merger.model ? [{ idx: "M", title: "Join the results", ...s.merger }] : []),
-    ];
-    ui.steps.replaceChildren(...all.map((x) =>
-      h("div", { class: "step-row" },
-        h("span", { class: "idx" }, x.idx),
-        h("div", null,
-          h("div", null, h("strong", null, x.title), " ", x.model ? pill(shortModel(x.model), where(x.local)) : null,
-            x.fallbacks ? h("span", { class: "muted small" }, ` (after ${x.fallbacks} fallback${x.fallbacks > 1 ? "s" : ""})`) : null),
-          x.summary ? h("div", { class: "why" }, x.summary) : null,
-          x.error ? h("div", { class: "why", style: "color:var(--bad)" }, x.error) : null,
-          x.preview ? h("details", { class: "why" }, h("summary", null, "Peek at the result"), h("div", { class: "reply" }, x.preview + (x.preview.length >= 280 ? "…" : ""))) : null),
-        h("span", { class: "muted small num" }, x.status === "running" ? "working…" : x.latency_ms != null ? `${fmtMs(x.latency_ms)} · ${x.local ? "free" : fmtUsd(x.cost_usd)}` : x.status))));
+  function flowNode(label, part) {
+    return h("div", { class: `flow-node ${part.status}`, title: part.model || "" }, statusIcon(part.status), h("span", { class: "fn-t" }, label));
+  }
+
+  function paintFlow() {
+    // columns: plan, steps grouped by how many steps they wait on, join, answer
+    const byId = Object.fromEntries(st.steps.map((x) => [x.id, x]));
+    const depth = {};
+    const d = (x) => depth[x.id] ?? (depth[x.id] = x.depends_on.length ? 1 + Math.max(...x.depends_on.map((q) => (byId[q] ? d(byId[q]) : 0))) : 0);
+    st.steps.forEach(d);
+    const cols = [[flowNode("Plan", st.planner)]];
+    const n = st.steps.length ? Math.max(...Object.values(depth)) + 1 : 0;
+    for (let c = 0; c < n; c++) cols.push(st.steps.filter((x) => depth[x.id] === c).map((x) => flowNode(x.title, x)));
+    if (!n) cols.push([h("div", { class: "flow-node pending" }, statusIcon("pending"), h("span", { class: "fn-t muted" }, "Steps"))]);
+    if (st.steps.length !== 1) cols.push([flowNode("Join", st.merger)]);
+    cols.push([flowNode("Answer", { status: st.finished ? (st.status === "done" ? "done" : "failed") : "pending" })]);
+    const sep = () => h("div", { class: "flow-sep", "aria-hidden": "true" }, "›");
+    flow.replaceChildren(...cols.flatMap((c, i) => [i ? sep() : null, h("div", { class: "flow-col" }, c)]).filter(Boolean));
+  }
+
+  function logRow(label, part, extra) {
+    const right = part.status === "running" ? "working…" : part.latency_ms != null
+      ? `${fmtMs(part.latency_ms)} · ${part.local || !part.cost_usd ? "free" : fmtUsd(part.cost_usd)}` : part.status === "pending" ? "waiting" : "";
+    return h("div", { class: "log-row" },
+      h("div", { class: "log-line" }, statusIcon(part.status),
+        h("div", { class: "log-title" }, h("strong", null, label), part.model ? h("span", { class: "mono" }, shortModel(part.model) + (part.local ? " · this computer" : part.local === false ? " · hosted" : "")) : null),
+        h("span", { class: "log-right num" }, right)),
+      part.summary ? h("div", { class: "log-why" }, part.summary) : null,
+      extra,
+      part.error ? h("div", { class: "log-why err" }, part.error) : null,
+      part.fallbacks ? h("div", { class: "log-why" }, `First choice was unavailable, used a fallback (${part.fallbacks}).`) : null,
+      part.preview ? h("details", null, h("summary", null, "Output"), h("div", { class: "out" }, part.preview + (part.preview.length >= 280 ? "…" : ""))) : null);
+  }
+
+  function paintLog() {
+    const rows = [logRow(st.steps.length ? `Planned ${st.steps.length} step${st.steps.length > 1 ? "s" : ""}` : "Planning the steps", st.planner)];
+    for (const x of st.steps) {
+      const waits = x.depends_on.length ? h("div", { class: "log-why" }, "After " + x.depends_on.map((q) => `step ${q.replace(/^s/, "")}`).join(", ")) : null;
+      rows.push(logRow(`${x.id.replace(/^s/, "")}. ${x.title}`, x, waits));
+    }
+    if (st.merger.model) rows.push(logRow("Joined the results", st.merger));
+    log.replaceChildren(...rows);
+  }
+
+  function paintSummary() {
+    if (!st.finished || st.status !== "done") return;
+    const used = new Set(parts().map((p) => p.model));
+    const pct = st.local_share == null ? null : Math.round(st.local_share * 100);
+    summary.hidden = false;
+    const saved = st.stepsS != null && st.oneByOneS != null && st.steps.length > 1 ? st.oneByOneS - st.stepsS : null;
+    summary.replaceChildren(
+      h("span", null, h("b", null, used.size), ` models on ${st.providers.length} provider${st.providers.length === 1 ? "" : "s"}`),
+      saved != null && saved > 0.05 ? h("span", { class: "num", title: `Steps took ${st.stepsS.toFixed(1)} s side by side, about ${st.oneByOneS.toFixed(1)} s one after another` },
+        h("b", null, saved.toFixed(1) + " s"), " saved by running steps side by side") : "",
+      h("span", { class: "num" }, h("b", null, fmtInt(st.tokens)), " tokens"),
+      h("span", { class: "num" }, h("b", null, fmtUsd(st.cost)), " total cost"),
+      pct == null ? "" : h("span", { class: "num", title: "Share of tokens handled by local models" },
+        h("b", null, pct + "%"), " on this computer", h("span", { class: "split" }, h("i", { style: `width:${pct}%` }))));
+  }
+
+  let lastOpen = new Set();
+  function paint() {
+    title.textContent = st.task || "";
+    document.title = `${st.task || "Task"} · LLMRoute`;
+    // keep any output the reader has opened open across repaints
+    lastOpen = new Set([...log.querySelectorAll("details[open]")].map((dd) => dd.closest(".log-row") && [...log.children].indexOf(dd.closest(".log-row"))));
+    paintMeta(); paintFlow(); paintLog(); paintSummary();
+    [...log.children].forEach((r, i) => { if (lastOpen.has(i)) r.querySelector("details")?.setAttribute("open", ""); });
   }
 
   function showAnswer() {
-    const s = st;
-    ui.answer.hidden = false;
-    if (s.status !== "done") {
-      ui.reply.replaceChildren(h("div", { class: "error" }, s.error || "The task failed."));
-      return;
-    }
-    const text = s.final || "";
-    if (!s.fresh || REDUCED.matches) { ui.reply.textContent = text; return; }
-    // type the answer out, finishing in about 1.5 seconds whatever its length
-    ui.reply.classList.add("caret");
-    const per = Math.max(2, Math.ceil(text.length / 90));
+    answer.hidden = false;
+    if (st.status !== "done") { answerText.replaceChildren(h("div", { class: "error" }, st.error || "The task failed.")); return; }
+    const text = st.final || "";
+    if (!fresh || REDUCED.matches) { answerText.textContent = text; return; }
+    answerText.classList.add("caret");
+    const per = Math.max(1, Math.ceil(text.length / 120));
     let i = 0;
-    const step = () => {
-      if (st !== s) return;
+    const stepFn = () => {
+      if (!answerText.isConnected) return;
       i = Math.min(text.length, i + per);
-      ui.reply.textContent = text.slice(0, i);
-      if (i < text.length) requestAnimationFrame(step);
-      else ui.reply.classList.remove("caret");
+      answerText.textContent = text.slice(0, i);
+      if (i < text.length) requestAnimationFrame(stepFn); else answerText.classList.remove("caret");
     };
-    requestAnimationFrame(step);
+    requestAnimationFrame(stepFn);
   }
 
-  // open a task straight from a link like #/tasks?id=abc
-  const linked = new URLSearchParams(location.hash.split("?")[1] || "").get("id");
-  if (linked) setTimeout(() => open(linked, false), 0);
-
-  return [form, ui.stage, ui.stepsCard, ui.answer, recent];
+  return [
+    h("a", { class: "back", href: "#/tasks" }, "‹ All tasks"),
+    h("div", { class: "task-head" }, title, meta),
+    h("div", { class: "card" }, flow),
+    log,
+    answer,
+    summary,
+  ];
 }
 
 /* ---------- shell ---------- */

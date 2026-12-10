@@ -168,7 +168,23 @@ setting; the key parts are:
 - `fallback`: when a free tier says "too many requests", LLMRoute moves on to the next model
   automatically, so hitting a limit does not break your app.
 
-## 6. Try it
+## 6. Check every model works
+
+```powershell
+llmroute check
+```
+
+This sends each model one tiny request ("Reply with OK"), all at the same time, and prints
+which ones answered. It costs nothing on free tiers. Typical fixes:
+
+| `check` says | Fix |
+| --- | --- |
+| `no key: set GROQ_API_KEY in .env` | Paste the key into `.env` and save |
+| `key rejected` | The key was copied wrong. Create a new one and paste it again |
+| `model id not found` | Run `llmroute remote-models <provider>` and update the id in `router.yaml` |
+| `rate limited right now` | Fine: wait a minute. LLMRoute handles this on its own during real use |
+
+## 7. Try it
 
 ```powershell
 llmroute explain "What is the capital of France?"
@@ -194,7 +210,31 @@ An honest note: the router lab ([docs/LAB.md](LAB.md)) found that the built-in d
 guess is no better than random at choosing between models. The `tiers` and `rules` you set
 yourself are what really decide where prompts go, so set them to match how you use it.
 
-## 7. Paid providers (optional, later)
+## 8. Split a bigger job across your free models
+
+```powershell
+llmroute run "Compare SQLite and Postgres for a small side project and recommend one"
+```
+
+A planner model splits the job into steps. Steps that do not depend on each other run at the
+same time, each on the model that fits it, spread over Groq, Gemini, OpenRouter and your GPU
+so that no single free tier's per-minute limit holds everything up. If a provider says "too
+many requests", that step moves to another provider. The dashboard (`llmroute serve`, then
+the **Tasks** tab) shows the same thing step by step.
+
+**Is it worth it? Measure it:**
+
+```powershell
+llmroute orch-eval --limit 4
+```
+
+This runs 4 tasks two ways, split across models and the whole task sent to your strongest
+model, then has that model judge the two answers blind. `results\orchestration\summary.md`
+shows the scores, the time for each approach, and how much time running steps side by side
+saved. Splitting uses about 4 to 6 free requests per task instead of 1, so start with 4
+tasks; Gemini Flash in particular allows only about 20 requests a day.
+
+## 9. Paid providers (optional, later)
 
 Both are pay-as-you-go: you add credit and pay per token. A **ChatGPT Plus or Claude Pro
 subscription is not an API key** and cannot be used here.

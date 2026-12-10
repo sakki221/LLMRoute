@@ -48,6 +48,10 @@ class ProviderCfg(BaseModel):
     name: str
     base_url: str | None = None
     api_key_env: str | None = None
+    # How many requests a task may send to this provider at the same time. Free tiers
+    # limit requests and tokens per minute, so spreading work over providers beats
+    # piling it on one. Unset: 1 for local servers (one GPU), 2 for hosted ones.
+    max_concurrent: int | None = None
 
 
 class HostedModelCfg(BaseModel):
@@ -95,6 +99,9 @@ class Config(BaseModel):
     log: LogCfg = Field(default_factory=LogCfg)
     request_timeout_seconds: float = 120.0
     first_token_timeout_seconds: float = 30.0
+    # When every model answered "too many requests" and asked us to wait at most this
+    # long, wait and try once more instead of failing.
+    rate_limit_max_wait_seconds: float = 30.0
 
     def provider(self, name: str) -> ProviderCfg | None:
         for p in self.providers:
@@ -104,11 +111,18 @@ class Config(BaseModel):
                     name=name,
                     base_url=p.base_url or base.get("base_url"),
                     api_key_env=p.api_key_env or base.get("api_key_env"),
+                    max_concurrent=p.max_concurrent,
                 )
         if name in BUILTIN_PROVIDERS:
             b = BUILTIN_PROVIDERS[name]
             return ProviderCfg(name=name, base_url=b["base_url"], api_key_env=b["api_key_env"])
         return None
+
+    def max_concurrent(self, provider: str, local: bool) -> int:
+        for p in self.providers:
+            if p.name == provider and p.max_concurrent:
+                return max(1, p.max_concurrent)
+        return 1 if local else 2
 
     def validate_tiers(self) -> None:
         bad = [t for t in self.tiers if t not in TIERS]

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import os
+import re
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -33,8 +34,11 @@ class UpstreamError(Exception):
 
 
 class AllFailedError(Exception):
-    def __init__(self, attempts: list[tuple[str, str]]):
+    def __init__(
+        self, attempts: list[tuple[str, str]], rate_limit_waits: list[float] | None = None
+    ):
         self.attempts = attempts
+        self.rate_limit_waits = rate_limit_waits or []
         super().__init__("; ".join(f"{m}: {e}" for m, e in attempts))
 
 
@@ -46,6 +50,28 @@ class Result:
     body: dict[str, Any] | None = None  # non-streaming
     stream: AsyncIterator[bytes] | None = None  # streaming
     latency_s: float = 0.0
+
+
+def retry_after_seconds(headers: dict[str, str]) -> float | None:
+    """Seconds to wait from a 429's Retry-After (or a reset header), if it says."""
+    h = {k.lower(): v for k, v in headers.items()}
+    for key in ("retry-after", "x-ratelimit-reset-requests", "x-ratelimit-reset-tokens"):
+        v = h.get(key)
+        if not v:
+            continue
+        v = v.strip()
+        try:
+            return float(v)
+        except ValueError:
+            pass
+        # Groq style durations such as "2m59.56s" or "7.66s" or "120ms"
+        total, ok = 0.0, False
+        for num, unit in re.findall(r"([\d.]+)(ms|h|m|s)", v):
+            total += float(num) * {"ms": 0.001, "s": 1, "m": 60, "h": 3600}[unit]
+            ok = True
+        if ok:
+            return total
+    return None
 
 
 def build_request(m: ModelInfo, body: dict[str, Any]) -> tuple[str, dict[str, str], dict[str, Any]]:
@@ -67,18 +93,46 @@ class Executor:
         health: Health,
         timeout_s: float = 120.0,
         first_token_timeout_s: float = 30.0,
+        rate_limit_max_wait_s: float = 30.0,
     ):
         self.client = client
         self.health = health
         self.timeout = timeout_s
         self.first_token_timeout = first_token_timeout_s
+        self.rate_limit_max_wait = rate_limit_max_wait_s
 
     async def run(
         self, candidates: list[ModelInfo], body: dict[str, Any], max_attempts: int = 4
     ) -> Result:
+        done = 0
+        for round_ in range(3):
+            try:
+                return await self._run_once(candidates, body, max_attempts, start_n=done)
+            except AllFailedError as e:
+                # Every model said "too many requests". If the shortest wait is short, wait
+                # and try again (up to twice) rather than failing the whole request.
+                waits = e.rate_limit_waits
+                if round_ == 2 or not waits or len(waits) < len(e.attempts):
+                    raise
+                wait = max(0.5, min(waits))  # a little slack: clocks and rounding differ
+                if wait > self.rate_limit_max_wait:
+                    raise
+                done += len(e.attempts)
+                await asyncio.sleep(wait)
+        raise AssertionError("unreachable")
+
+    async def _run_once(
+        self,
+        candidates: list[ModelInfo],
+        body: dict[str, Any],
+        max_attempts: int = 4,
+        start_n: int = 0,
+    ) -> Result:
         stream = bool(body.get("stream"))
         attempts: list[tuple[str, str]] = []
-        for n, m in enumerate(candidates[:max_attempts]):
+        waits: list[float] = []
+        for i, m in enumerate(candidates[:max_attempts]):
+            n = start_n + i
             url, headers, payload = build_request(m, body)
             start = time.monotonic()
             try:
@@ -86,7 +140,7 @@ class Executor:
                     return await self._stream(m, url, headers, payload, n, start)
                 r = await self.client.post(url, headers=headers, json=payload, timeout=self.timeout)
                 if r.status_code in RETRYABLE or r.status_code >= 500:
-                    raise UpstreamError(r.status_code, r.content)
+                    raise UpstreamError(r.status_code, r.content, dict(r.headers))
                 if r.status_code >= 400:
                     # the request itself is the problem: do not penalise the model
                     raise UpstreamError(r.status_code, r.content, dict(r.headers))
@@ -96,12 +150,18 @@ class Executor:
             except UpstreamError as e:
                 if e.status not in RETRYABLE and e.status < 500:
                     raise
-                self.health.record_failure(m.id)
-                attempts.append((m.id, f"HTTP {e.status}"))
+                if e.status == 429:
+                    wait = retry_after_seconds(e.headers)
+                    self.health.record_rate_limit(m.id, wait)
+                    waits.append(wait if wait is not None else self.health.cooldown)
+                    attempts.append((m.id, "HTTP 429 (too many requests)"))
+                else:
+                    self.health.record_failure(m.id)
+                    attempts.append((m.id, f"HTTP {e.status}"))
             except (httpx.HTTPError, asyncio.TimeoutError, ValueError) as e:
                 self.health.record_failure(m.id)
                 attempts.append((m.id, type(e).__name__))
-        raise AllFailedError(attempts)
+        raise AllFailedError(attempts, waits)
 
     async def _stream(
         self,

@@ -51,6 +51,9 @@ class TaskResult:
     orch_steps: int
     verdict: str  # "orchestrated" | "baseline" | "tie" | "error"
     why: str = ""
+    orch_steps_seconds: float | None = None  # wall-clock of the steps, run in parallel
+    orch_steps_one_by_one_seconds: float | None = None  # same steps, if run one at a time
+    orch_providers: str = ""
 
 
 def load_tasks(path: Path) -> list[dict[str, str]]:
@@ -134,6 +137,9 @@ async def evaluate(
                 orch_seconds=(run.finished or time.time()) - run.created,
                 orch_hosted_calls=hosted_calls, orch_local_share=run.local_share(),
                 orch_steps=len(run.steps), verdict=verdict, why=str(v.get("why", ""))[:300],
+                orch_steps_seconds=run.steps_seconds,
+                orch_steps_one_by_one_seconds=run.steps_one_by_one_seconds(),
+                orch_providers=", ".join(run.providers()),
             ))
         except Exception as e:  # one bad task should not sink the whole evaluation
             out.append(TaskResult(
@@ -143,6 +149,14 @@ async def evaluate(
                 verdict="error", why=f"{type(e).__name__}: {e}"[:300],
             ))
     return out
+
+
+def _delta(before: float | None, after: float | None) -> str:
+    """'3.2 s faster' / '1.1 s slower' going from before to after."""
+    if before is None or after is None:
+        return "–"
+    d = before - after
+    return f"{abs(d):.1f} s {'faster' if d >= 0 else 'slower'}"
 
 
 def summarize(results: list[TaskResult], demo: bool = False) -> str:
@@ -160,6 +174,10 @@ def summarize(results: list[TaskResult], demo: bool = False) -> str:
     losses = sum(r.verdict == "baseline" for r in ok)
     bq, oq = mean([r.baseline_score for r in ok]), mean([r.orch_score for r in ok])
     bc, oc = sum(r.baseline_cost for r in ok), sum(r.orch_cost for r in ok)
+    bs, os_ = mean([r.baseline_seconds for r in ok]), mean([r.orch_seconds for r in ok])
+    par = mean([r.orch_steps_seconds for r in ok])
+    seq = mean([r.orch_steps_one_by_one_seconds for r in ok])
+    providers = sorted({p for r in ok for p in r.orch_providers.split(", ") if p})
     lines = ["# Orchestration vs one strong model", ""]
     if demo:
         lines += ["> **Demo run with stand-in models.** These numbers only check that the "
@@ -172,14 +190,22 @@ def summarize(results: list[TaskResult], demo: bool = False) -> str:
         "| --- | --- | --- |",
         f"| Mean judge score (1-10) | {f(bq, '.2f')} | {f(oq, '.2f')} |",
         f"| Total cost (USD, at configured prices) | {bc:.5f} | {oc:.5f} |",
-        f"| Mean time per task (s) | {f(mean([r.baseline_seconds for r in ok]), '.1f')} "
-        f"| {f(mean([r.orch_seconds for r in ok]), '.1f')} |",
+        f"| Mean time per task (s) | {f(bs, '.1f')} | {f(os_, '.1f')} |",
         f"| Hosted model calls | {sum(r.baseline_hosted_calls for r in ok)} "
         f"| {sum(r.orch_hosted_calls for r in ok)} |",
         f"| Share of tokens on local models | 0% or 100% "
         f"| {f(mean([r.orch_local_share for r in ok]), '.0%')} |",
         "",
         f"Head to head (blind judge): split + route won {wins}, tied {ties}, lost {losses}.",
+        "",
+        "## Time",
+        "",
+        f"- Split + route vs one model: {_delta(bs, os_)} per task on average.",
+        f"- Running the steps in parallel took {f(par, '.1f')} s per task; one after another "
+        f"they would have taken about {f(seq, '.1f')} s ({_delta(seq, par)} by parallel steps).",
+        f"- Providers used by split + route: {', '.join(providers) or '–'}.",
+        "- Split + route also pays for a planner call and a merger call, which run before "
+        "and after the steps and cannot overlap with them.",
         "",
         "| Task | Verdict | Score (one model / split) | Cost (one / split) | Steps "
         "| Judge's reason |",

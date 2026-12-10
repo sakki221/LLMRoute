@@ -1,9 +1,11 @@
 """Demo mode: stand-in models that answer instantly-ish, so everything runs without keys.
 
-`llmroute demo` starts the router with two "local" models and two "hosted" ones, all served
-in-process by the small fake below. Answers are canned text and clearly labelled as demo
-output; the routing, the orchestration, the dashboard and the costs work for real. Hosted
-demo models carry example prices so the cost numbers have something to show.
+`llmroute demo` starts the router with two "local" models and three free "hosted" ones on
+three different providers (like Groq, Gemini and OpenRouter in a real free setup), all
+served in-process by the small fake below. Answers are canned text and clearly labelled as
+demo output; the routing, the spreading across providers, the rate-limit handling and the
+dashboard work for real. One stand-in provider sometimes answers "too many requests", the
+way free tiers do, so you can see LLMRoute move the work elsewhere.
 """
 
 from __future__ import annotations
@@ -12,10 +14,13 @@ import asyncio
 import json
 import random
 import re
+import time
+from collections import deque
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from .config import Config, DiscoveryCfg, HostedModelCfg, LogCfg, ProviderCfg
 from .lab.orch_eval import JUDGE_PROMPT
@@ -23,23 +28,32 @@ from .orchestrator import MERGER_PROMPT, PLANNER_PROMPT
 
 BASE = "http://demo.llmroute"
 
-# name -> (seconds per answer, local?)
-SPEED = {"qwen3:8b": 1.4, "gemma3:4b": 0.9, "flash-mini": 1.1, "frontier-xl": 2.6}
+# model name -> seconds per answer (local models are slower, like a laptop GPU)
+SPEED = {"qwen3:8b": 1.6, "gemma3:4b": 1.0, "large-120b": 1.2, "flash-lite": 1.4,
+         "open-31b": 1.8}
+# The "fastfree" stand-in allows this many requests per 10 seconds, then answers 429 Too
+# Many Requests with a Retry-After, like a free tier's requests-per-minute limit. 0 = no limit.
+RATE_LIMIT_PER_10S = 4
+
+FREE_PROVIDERS = {"fastfree": "large-120b", "flashfree": "flash-lite", "openfree": "open-31b"}
 
 
 def demo_config() -> Config:
     return Config(
         prefer="local",
-        providers=[ProviderCfg(name="cloud", base_url=f"{BASE}/cloud/v1")],
+        providers=[ProviderCfg(name=p, base_url=f"{BASE}/{p}/v1", max_concurrent=2)
+                   for p in FREE_PROVIDERS],
         models=[
-            HostedModelCfg(id="cloud/flash-mini", capability=60, cost_in=0.15, cost_out=0.6,
+            HostedModelCfg(id="fastfree/large-120b", capability=70, cost_in=0, cost_out=0,
+                           context=131_072),
+            HostedModelCfg(id="flashfree/flash-lite", capability=60, cost_in=0, cost_out=0,
                            context=1_000_000, vision=True),
-            HostedModelCfg(id="cloud/frontier-xl", capability=100, cost_in=3.0, cost_out=15.0,
-                           context=200_000, vision=True),
+            HostedModelCfg(id="openfree/open-31b", capability=50, cost_in=0, cost_out=0,
+                           context=131_072),
         ],
-        tiers={"complex": ["cloud/flash-mini", "cloud/frontier-xl"],
-               "reasoning": ["cloud/frontier-xl"]},
-        fallback=["demo/qwen3:8b"],
+        tiers={"complex": ["fastfree/large-120b", "flashfree/flash-lite"],
+               "reasoning": ["fastfree/large-120b", "flashfree/flash-lite"]},
+        fallback=["flashfree/flash-lite", "openfree/open-31b", "demo/qwen3:8b"],
         discovery=DiscoveryCfg(ollama=[], openai_compat={"demo": f"{BASE}/local/v1"}),
         log=LogCfg(path=":memory:"),
     )
@@ -73,16 +87,26 @@ def _plan_for(task: str) -> dict[str, Any]:
 
 def make_demo_app() -> FastAPI:
     app = FastAPI()
+    recent: deque[float] = deque()  # request times at the rate-limited stand-in
 
     @app.get("/{where}/v1/models")
     async def models(where: str) -> dict[str, Any]:
-        names = ["qwen3:8b", "gemma3:4b"] if where == "local" else ["flash-mini", "frontier-xl"]
+        names = ["qwen3:8b", "gemma3:4b"] if where == "local" else [FREE_PROVIDERS[where]]
         return {"data": [{"id": n} for n in names]}
 
     @app.post("/{where}/v1/chat/completions")
-    async def chat(where: str, request: Request) -> dict[str, Any]:
+    async def chat(where: str, request: Request) -> Any:
         body = await request.json()
         model = body.get("model", "?")
+        if where == "fastfree" and RATE_LIMIT_PER_10S:
+            now = time.monotonic()
+            while recent and now - recent[0] > 10:
+                recent.popleft()
+            if len(recent) >= RATE_LIMIT_PER_10S:
+                wait = 10 - (now - recent[0]) + 0.2
+                return JSONResponse({"error": {"message": "Rate limit reached (demo)"}},
+                                    status_code=429, headers={"retry-after": f"{wait:.1f}"})
+            recent.append(now)
         msgs = body.get("messages") or []
         system = next((m["content"] for m in msgs if m.get("role") == "system"), "")
         user = next((m["content"] for m in reversed(msgs) if m.get("role") == "user"), "")
@@ -104,7 +128,7 @@ def make_demo_app() -> FastAPI:
             what = (step.group(1) if step else user)[:90]
             text = f"[Demo output from {model}] Result for: {what}…"
         tin = max(1, len(json.dumps(msgs)) // 4)
-        tout = max(1, len(text) // 4) * (6 if where == "cloud" else 4)
+        tout = max(1, len(text) // 4) * (4 if where == "local" else 6)
         return {
             "id": "demo", "object": "chat.completion", "model": model,
             "choices": [{"index": 0, "finish_reason": "stop",

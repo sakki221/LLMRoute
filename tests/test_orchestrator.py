@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from llmroute.demo import demo_client, demo_config
@@ -10,6 +11,11 @@ from llmroute.health import Health
 from llmroute.orchestrator import Orchestrator, parse_plan
 from llmroute.registry import Registry
 from llmroute.server import create_app
+
+
+@pytest.fixture(autouse=True)
+def _no_demo_rate_limits(monkeypatch):
+    monkeypatch.setattr("llmroute.demo.RATE_LIMIT_PER_10S", 0)
 
 
 def test_parse_plan_reads_json_in_a_code_fence():
@@ -39,6 +45,7 @@ async def _demo_orchestrator():
 
 def test_demo_task_runs_end_to_end(monkeypatch):
     monkeypatch.setattr("llmroute.demo.SPEED", {})  # no waiting in tests
+    monkeypatch.setattr("llmroute.demo.RATE_LIMIT_PER_10S", 0)
     monkeypatch.setattr("asyncio.sleep", _fast_sleep(asyncio.sleep))
 
     async def go():
@@ -52,13 +59,14 @@ def test_demo_task_runs_end_to_end(monkeypatch):
     assert len(run.steps) == 5 and all(s.status == "done" for s in run.steps)
     models = {s.model for s in run.steps}
     assert any(m.startswith("demo/") for m in models)  # easy steps stayed local
-    assert "cloud/frontier-xl" in models  # the reasoning step went to the strong model
+    assert "fastfree/large-120b" in models  # the reasoning step went to the strong model
     assert run.final and run.merger.model
     kinds = [e["type"] for e in run.events]
     assert kinds[0] == "created" and kinds[-1] == "finished"
     assert kinds.index("plan") < kinds.index("step_started")
     assert 0 < run.local_share() < 1
-    assert run.total_cost() > 0
+    assert run.total_cost() == 0  # all free
+    assert len(run.providers()) >= 2
 
 
 def test_private_task_never_leaves_the_computer(monkeypatch):
@@ -128,9 +136,11 @@ def test_orchestration_eval_runs_in_demo_mode(monkeypatch, tmp_path):
     results = asyncio.run(go())
     assert [r.id for r in results] == [t["id"] for t in tasks[:2]]
     assert all(r.verdict in {"orchestrated", "baseline", "tie"} for r in results)
-    assert all(r.baseline_model == "cloud/frontier-xl" for r in results)
+    assert all(r.baseline_model == "fastfree/large-120b" for r in results)
     text = orch_eval.write(results, tmp_path, demo=True).read_text()
     assert "Demo run" in text and "Head to head" in text
+    assert "by parallel steps" in text and "Providers used" in text
+    assert all(r.orch_steps_one_by_one_seconds is not None for r in results)
 
 
 def test_judge_parsing_tolerates_prose():

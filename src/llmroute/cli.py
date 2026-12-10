@@ -10,6 +10,7 @@ import httpx
 
 from . import __version__
 from .config import load_config
+from .executor import Executor
 from .features import inspect_request
 from .health import Health
 from .models import NoRouteError, Prefs
@@ -32,6 +33,11 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def make_executor(client: httpx.AsyncClient, health: Health, cfg) -> Executor:
+    return Executor(client, health, cfg.request_timeout_seconds,
+                    cfg.first_token_timeout_seconds, cfg.rate_limit_max_wait_seconds)
+
+
 def _cmd_demo(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -50,7 +56,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 def _cmd_run(args: argparse.Namespace) -> int:
     """Split a task into steps, route each one, run them and merge the answer."""
-    from .executor import Executor
+
     from .orchestrator import Orchestrator
 
     async def go() -> int:
@@ -63,7 +69,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         reg = Registry(cfg, client)
         await reg.refresh()
         health = Health()
-        orch = Orchestrator(reg, Executor(client, health), cfg, health)
+        orch = Orchestrator(reg, make_executor(client, health, cfg), cfg, health)
         run = orch.start(args.task)
         queue = orch.subscribe(run)
         while True:
@@ -100,7 +106,6 @@ def _cmd_run(args: argparse.Namespace) -> int:
 def _cmd_orch_eval(args: argparse.Namespace) -> int:
     from pathlib import Path
 
-    from .executor import Executor
     from .lab import orch_eval
 
     async def go() -> int:
@@ -116,7 +121,7 @@ def _cmd_orch_eval(args: argparse.Namespace) -> int:
         tasks = orch_eval.load_tasks(Path(args.tasks))[: args.limit or None]
         print(f"Evaluating {len(tasks)} tasks (two answers and one judgement each)...")
         results = await orch_eval.evaluate(
-            tasks, reg, Executor(client, health), cfg, health,
+            tasks, reg, make_executor(client, health, cfg), cfg, health,
             strong=args.strong, judge=args.judge, seed=args.seed,
         )
         await client.aclose()
@@ -203,6 +208,80 @@ def _cmd_keys(args: argparse.Namespace) -> int:
     if used:
         print(f"\nProviders used by models in your config: {', '.join(used)}")
     return 0
+
+
+def _explain_failure(attempts: list[tuple[str, str]], status: int | None) -> str:
+    if status == 401 or status == 403:
+        return "key rejected: check it in .env (no spaces, no quotes needed)"
+    if status == 404:
+        return "model id not found: run `llmroute remote-models <provider>` and update it"
+    if status == 429:
+        return "rate limited right now (free tier); it works again after a short wait"
+    return "; ".join(e for _, e in attempts) or "failed"
+
+
+async def check_models(cfg, client: httpx.AsyncClient) -> list[dict]:
+    """Send every model one tiny request, all at the same time. Returns one row per model."""
+    import os
+    import time
+
+    from .executor import AllFailedError, UpstreamError
+
+    reg = Registry(cfg, client)
+    await reg.refresh()
+    ex = Executor(client, Health(), 60, 30, rate_limit_max_wait_s=0)
+    body = {"messages": [{"role": "user", "content": "Reply with the single word OK."}],
+            "max_tokens": 5, "stream": False}
+
+    async def one(m) -> dict:
+        row = {"model": m.id, "local": m.local, "ok": False, "seconds": None, "note": ""}
+        if m.api_key_env and not os.environ.get(m.api_key_env):
+            row["note"] = f"no key: set {m.api_key_env} in .env"
+            return row
+        t = time.monotonic()
+        try:
+            await ex.run([m], body, max_attempts=1)
+            row.update(ok=True, seconds=round(time.monotonic() - t, 2), note="works")
+        except AllFailedError as e:
+            st = None
+            for _, msg in e.attempts:
+                for code in (401, 403, 404, 429):
+                    if str(code) in msg:
+                        st = code
+            row["note"] = _explain_failure(e.attempts, st)
+        except UpstreamError as e:
+            row["note"] = f"HTTP {e.status}: the provider refused the request"
+        return row
+
+    return list(await asyncio.gather(*(one(m) for m in reg.all())))
+
+
+def _cmd_check(args: argparse.Namespace) -> int:
+    """Test every configured model with one tiny real request (costs nothing on free tiers)."""
+    async def go() -> list[dict]:
+        if args.demo:
+            from .demo import demo_client, demo_config
+
+            cfg, client = demo_config(), demo_client()
+        else:
+            cfg, client = load_config(args.config), httpx.AsyncClient(timeout=60)
+        try:
+            return await check_models(cfg, client)
+        finally:
+            await client.aclose()
+
+    rows = asyncio.run(go())
+    if not rows:
+        print("No models found. Start Ollama, or add hosted models to router.yaml.")
+        return 1
+    print(f"{'MODEL':42} {'WHERE':7} {'RESULT':6} {'TIME':>6}  NOTE")
+    for r in sorted(rows, key=lambda r: (not r["ok"], r["model"])):
+        t = f"{r['seconds']:.1f}s" if r["seconds"] is not None else "-"
+        print(f"{r['model']:42} {'local' if r['local'] else 'hosted':7} "
+              f"{'OK' if r['ok'] else 'FAIL':6} {t:>6}  {r['note']}")
+    ok = sum(r["ok"] for r in rows)
+    print(f"\n{ok} of {len(rows)} models answered.")
+    return 0 if ok else 1
 
 
 def _cmd_remote_models(args: argparse.Namespace) -> int:
@@ -302,6 +381,10 @@ def main(argv: list[str] | None = None) -> int:
     oe.add_argument("--seed", type=int, default=0)
     oe.add_argument("--demo", action="store_true", help="use stand-in models")
     oe.set_defaults(fn=_cmd_orch_eval)
+
+    ck = sub.add_parser("check", help="send every model one tiny request to see what works")
+    ck.add_argument("--demo", action="store_true", help="use stand-in models")
+    ck.set_defaults(fn=_cmd_check)
 
     k = sub.add_parser("keys", help="show which providers have an API key set")
     k.set_defaults(fn=_cmd_keys)
