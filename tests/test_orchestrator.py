@@ -148,3 +148,24 @@ def test_judge_parsing_tolerates_prose():
 
     assert _parse_judge('Sure: {"score_1": 7, "score_2": 8, "better": "2"} done')["better"] == "2"
     assert _parse_judge("no json") == {}
+
+
+def test_orch_eval_survives_the_baseline_provider_being_down(monkeypatch):
+    from llmroute.lab import orch_eval
+
+    monkeypatch.setattr("llmroute.demo.SPEED", {})
+    monkeypatch.setattr("llmroute.demo.DOWN", {"fastfree"})
+    monkeypatch.setattr("asyncio.sleep", _fast_sleep(asyncio.sleep))
+    tasks = [{"id": "t1", "task": "Compare SQLite and Postgres for a small web app."}]
+
+    async def go():
+        orch, client = await _demo_orchestrator()
+        res = await orch_eval.evaluate(tasks, orch.registry, orch.executor, orch.config,
+                                       orch.health, seed=1)
+        await client.aclose()
+        return res
+
+    (r,) = asyncio.run(go())
+    assert r.verdict in {"orchestrated", "baseline", "tie"}, r.why
+    assert r.baseline_model != "fastfree/large-120b"  # the next strongest stood in
+    assert "fastfree" not in r.orch_providers

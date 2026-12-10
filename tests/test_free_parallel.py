@@ -111,3 +111,43 @@ def test_long_rate_limit_fails_fast_instead_of_hanging():
         raise AssertionError("should have failed")
     except AllFailedError as e:
         assert "429" in str(e)
+
+
+def test_503_is_retried_once_on_the_same_model(monkeypatch):
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(503) if calls["n"] == 1 else _ok("x")
+
+    async def no_sleep(s):
+        pass
+
+    monkeypatch.setattr("llmroute.executor.asyncio.sleep", no_sleep)
+    ex = Executor(httpx.AsyncClient(transport=httpx.MockTransport(handler)), Health())
+    r = asyncio.run(ex.run([m("gemini/flash"), m("groq/oss")], {"messages": []}))
+    assert r.model.id == "gemini/flash" and calls["n"] == 2
+
+
+def test_provider_down_falls_back_to_the_next(monkeypatch):
+    def handler(request):
+        return httpx.Response(503) if request.url.host == "gemini.test" else _ok("groq")
+
+    async def no_sleep(s):
+        pass
+
+    monkeypatch.setattr("llmroute.executor.asyncio.sleep", no_sleep)
+    ex = Executor(httpx.AsyncClient(transport=httpx.MockTransport(handler)), Health())
+    r = asyncio.run(ex.run([m("gemini/flash"), m("groq/oss")], {"messages": []}))
+    assert r.model.id == "groq/oss" and r.fallbacks == 1
+
+
+def test_env_txt_hint(tmp_path, monkeypatch):
+    from llmroute.config import env_txt_hint
+
+    monkeypatch.chdir(tmp_path)
+    assert env_txt_hint() is None
+    (tmp_path / ".env.txt").write_text("GROQ_API_KEY=x")
+    assert "ren .env.txt .env" in env_txt_hint()
+    (tmp_path / ".env").write_text("GROQ_API_KEY=x")
+    assert env_txt_hint() is None

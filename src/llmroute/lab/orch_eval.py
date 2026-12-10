@@ -69,13 +69,21 @@ def _pick(registry: Registry, model_id: str | None) -> ModelInfo:
     return max(registry.all(), key=lambda m: (m.capability, not m.local))
 
 
+def _backups(registry: Registry, first: ModelInfo) -> list[ModelInfo]:
+    """First choice, then every other model from strongest down, so one provider being
+    down or out of free quota does not sink the evaluation."""
+    rest = sorted((m for m in registry.all() if m.id != first.id),
+                  key=lambda m: (m.capability, not m.local), reverse=True)
+    return [first, *rest]
+
+
 async def _single(
-    executor: Executor, m: ModelInfo, messages: list[dict]
-) -> tuple[str, float, float]:
+    executor: Executor, models: list[ModelInfo], messages: list[dict]
+) -> tuple[str, float, float, ModelInfo]:
     t = time.monotonic()
-    r = await executor.run([m], {"messages": messages, "stream": False})
+    r = await executor.run(models, {"messages": messages, "stream": False}, max_attempts=4)
     text, tin, tout = _usage(r.body)
-    return text, _cost(m, tin, tout), time.monotonic() - t
+    return text, _cost(r.model, tin, tout), time.monotonic() - t, r.model
 
 
 def _parse_judge(text: str) -> dict[str, Any]:
@@ -98,56 +106,71 @@ async def evaluate(
 ) -> list[TaskResult]:
     rng = random.Random(seed)
     strong_m, judge_m = _pick(registry, strong), _pick(registry, judge or strong)
+    base_models, judge_models = _backups(registry, strong_m), _backups(registry, judge_m)
     orch = Orchestrator(registry, executor, config, health)
     out = []
     for t in tasks:
+        r = TaskResult(
+            id=t["id"], baseline_model=strong_m.id, baseline_score=None, baseline_cost=0,
+            baseline_seconds=0, baseline_hosted_calls=0, orch_score=None, orch_cost=0,
+            orch_seconds=0, orch_hosted_calls=0, orch_local_share=None, orch_steps=0,
+            verdict="error",
+        )
+        problems = []
+        # A. one strong model (falls back to the next strongest if it is down)
+        base_text = None
         try:
-            base_text, base_cost, base_s = await _single(
-                executor, strong_m, [{"role": "user", "content": t["task"]}]
+            base_text, r.baseline_cost, r.baseline_seconds, used = await _single(
+                executor, base_models, [{"role": "user", "content": t["task"]}]
             )
+            r.baseline_model = used.id
+            r.baseline_hosted_calls = 0 if used.local else 1
+        except Exception as e:  # keep going: the other side still tells us something
+            problems.append(f"one model: {type(e).__name__}: {e}")
+        # B. split + route
+        run = None
+        try:
             run = await orch.run(t["task"])
-            if run.status != "done":
-                raise RuntimeError(run.error or "orchestration failed")
             parts = [run.planner, run.merger, *run.steps]
-            hosted_calls = sum(1 for p in parts if p.model and not p.local)
-
-            flip = rng.random() < 0.5  # blind: which answer is shown first is random
-            first, second = (run.final, base_text) if flip else (base_text, run.final)
-            verdict_text, _, _ = await _single(executor, judge_m, [
-                {"role": "system", "content": JUDGE_PROMPT},
-                {"role": "user", "content": f"Task: {t['task']}\nRubric: {t.get('rubric', '')}"
-                                            f"\n\nAnswer 1:\n{first}\n\nAnswer 2:\n{second}"},
-            ])
-            v = _parse_judge(verdict_text)
-            s1, s2 = v.get("score_1"), v.get("score_2")
-            orch_score, base_score = (s1, s2) if flip else (s2, s1)
-            better = str(v.get("better", "")).strip()
-            if better == "tie":
-                verdict = "tie"
-            elif better in ("1", "2"):
-                orch_won = (better == "1") == flip
-                verdict = "orchestrated" if orch_won else "baseline"
-            else:
-                verdict = "error"
-            out.append(TaskResult(
-                id=t["id"], baseline_model=strong_m.id,
-                baseline_score=base_score, baseline_cost=base_cost, baseline_seconds=base_s,
-                baseline_hosted_calls=0 if strong_m.local else 1,
-                orch_score=orch_score, orch_cost=run.total_cost(),
-                orch_seconds=(run.finished or time.time()) - run.created,
-                orch_hosted_calls=hosted_calls, orch_local_share=run.local_share(),
-                orch_steps=len(run.steps), verdict=verdict, why=str(v.get("why", ""))[:300],
-                orch_steps_seconds=run.steps_seconds,
-                orch_steps_one_by_one_seconds=run.steps_one_by_one_seconds(),
-                orch_providers=", ".join(run.providers()),
-            ))
-        except Exception as e:  # one bad task should not sink the whole evaluation
-            out.append(TaskResult(
-                id=t["id"], baseline_model=strong_m.id, baseline_score=None, baseline_cost=0,
-                baseline_seconds=0, baseline_hosted_calls=0, orch_score=None, orch_cost=0,
-                orch_seconds=0, orch_hosted_calls=0, orch_local_share=None, orch_steps=0,
-                verdict="error", why=f"{type(e).__name__}: {e}"[:300],
-            ))
+            r.orch_cost = run.total_cost()
+            r.orch_seconds = (run.finished or time.time()) - run.created
+            r.orch_hosted_calls = sum(1 for p in parts if p.model and not p.local)
+            r.orch_local_share = run.local_share()
+            r.orch_steps = len(run.steps)
+            r.orch_steps_seconds = run.steps_seconds
+            r.orch_steps_one_by_one_seconds = run.steps_one_by_one_seconds()
+            r.orch_providers = ", ".join(run.providers())
+            if run.status != "done":
+                problems.append(f"split: {run.error or 'failed'}")
+        except Exception as e:
+            problems.append(f"split: {type(e).__name__}: {e}")
+        # judge, only when both answers exist
+        if base_text is not None and run is not None and run.status == "done":
+            try:
+                flip = rng.random() < 0.5  # blind: which answer is shown first is random
+                first, second = (run.final, base_text) if flip else (base_text, run.final)
+                verdict_text, _, _, _ = await _single(executor, judge_models, [
+                    {"role": "system", "content": JUDGE_PROMPT},
+                    {"role": "user", "content": f"Task: {t['task']}\nRubric: "
+                                                f"{t.get('rubric', '')}\n\nAnswer 1:\n{first}"
+                                                f"\n\nAnswer 2:\n{second}"},
+                ])
+                v = _parse_judge(verdict_text)
+                s1, s2 = v.get("score_1"), v.get("score_2")
+                r.orch_score, r.baseline_score = (s1, s2) if flip else (s2, s1)
+                better = str(v.get("better", "")).strip()
+                if better == "tie":
+                    r.verdict = "tie"
+                elif better in ("1", "2"):
+                    r.verdict = "orchestrated" if (better == "1") == flip else "baseline"
+                else:
+                    problems.append("judge reply was not readable")
+                r.why = str(v.get("why", ""))[:300]
+            except Exception as e:
+                problems.append(f"judge: {type(e).__name__}: {e}")
+        if problems:
+            r.why = (r.why + " " if r.why else "") + "; ".join(problems)[:300]
+        out.append(r)
     return out
 
 
@@ -184,7 +207,8 @@ def summarize(results: list[TaskResult], demo: bool = False) -> str:
                   "pipeline works; they say nothing about real quality.", ""]
     lines += [
         f"Tasks: {len(results)} ({len(results) - len(ok)} errors). "
-        f"Baseline model: {results[0].baseline_model if results else '–'}.",
+        f"Baseline model: {', '.join(sorted({r.baseline_model for r in results})) or '–'}"
+        " (the next strongest model stands in if the first is down).",
         "",
         "| | One strong model | Split + route |",
         "| --- | --- | --- |",

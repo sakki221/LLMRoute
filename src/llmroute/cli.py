@@ -207,6 +207,11 @@ def _cmd_keys(args: argparse.Namespace) -> int:
     used = sorted({m.id.partition("/")[0] for m in cfg.models})
     if used:
         print(f"\nProviders used by models in your config: {', '.join(used)}")
+    from .config import env_txt_hint
+
+    hint = env_txt_hint(args.config)
+    if hint:
+        print(f"\nNote: {hint}")
     return 0
 
 
@@ -217,6 +222,9 @@ def _explain_failure(attempts: list[tuple[str, str]], status: int | None) -> str
         return "model id not found: run `llmroute remote-models <provider>` and update it"
     if status == 429:
         return "rate limited right now (free tier); it works again after a short wait"
+    if status in (500, 502, 503, 504, 529):
+        return ("provider busy or down right now (not your setup); LLMRoute uses your other "
+                "models meanwhile")
     return "; ".join(e for _, e in attempts) or "failed"
 
 
@@ -245,7 +253,7 @@ async def check_models(cfg, client: httpx.AsyncClient) -> list[dict]:
         except AllFailedError as e:
             st = None
             for _, msg in e.attempts:
-                for code in (401, 403, 404, 429):
+                for code in (401, 403, 404, 429, 500, 502, 503, 504, 529):
                     if str(code) in msg:
                         st = code
             row["note"] = _explain_failure(e.attempts, st)
@@ -270,7 +278,12 @@ def _cmd_check(args: argparse.Namespace) -> int:
         finally:
             await client.aclose()
 
+    from .config import env_txt_hint
+
     rows = asyncio.run(go())
+    hint = env_txt_hint(args.config)
+    if hint and any(r["note"].startswith("no key") for r in rows):
+        print(f"Note: {hint}\n")
     if not rows:
         print("No models found. Start Ollama, or add hosted models to router.yaml.")
         return 1
@@ -374,7 +387,9 @@ def main(argv: list[str] | None = None) -> int:
 
     oe = sub.add_parser("orch-eval", help="compare split-and-route against one strong model")
     oe.add_argument("--tasks", default="examples/orch_tasks.jsonl")
-    oe.add_argument("--strong", help="baseline model id (default: the strongest configured)")
+    oe.add_argument("--baseline", "--strong", dest="strong",
+                    help="the one model to compare against, e.g. groq/openai/gpt-oss-120b "
+                         "(default: the strongest configured; others stand in if it is down)")
     oe.add_argument("--judge", help="judge model id (default: same as --strong)")
     oe.add_argument("--limit", type=int, default=0, help="only the first N tasks")
     oe.add_argument("--out", default="results/orchestration")

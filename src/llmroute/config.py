@@ -130,6 +130,19 @@ class Config(BaseModel):
             raise ValueError(f"Unknown tier(s) in config: {bad}. Use one of {list(TIERS)}.")
 
 
+def env_txt_hint(config_path: str | None = None) -> str | None:
+    """Notepad on Windows likes to save `.env` as `.env.txt`, and hides the `.txt`."""
+    folders = {Path.cwd()}
+    if config_path:
+        folders.add(Path(config_path).expanduser().resolve().parent)
+    for d in folders:
+        if (d / ".env.txt").is_file() and not (d / ".env").is_file():
+            return (f"Found {d / '.env.txt'} but no .env. Notepad added .txt to the name. "
+                    "Rename it: in Command Prompt run  ren .env.txt .env  "
+                    "(in PowerShell:  Rename-Item .env.txt .env)")
+    return None
+
+
 def load_dotenv(path: str | os.PathLike[str]) -> list[str]:
     """Read KEY=value lines from a .env file into the environment.
 

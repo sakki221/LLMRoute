@@ -23,6 +23,8 @@ from .models import ModelInfo
 # Statuses where trying another model can help. 400/422 usually mean the request
 # itself is bad, which would fail everywhere, so those go straight back to the caller.
 RETRYABLE = {401, 403, 404, 408, 409, 429, 500, 502, 503, 504, 529}
+# "Overloaded / temporarily down": worth one more try on the same model after a short pause.
+OVERLOADED = {500, 502, 503, 504, 529}
 
 
 class UpstreamError(Exception):
@@ -94,12 +96,16 @@ class Executor:
         timeout_s: float = 120.0,
         first_token_timeout_s: float = 30.0,
         rate_limit_max_wait_s: float = 30.0,
+        overload_retries: int = 1,
+        overload_backoff_s: float = 1.5,
     ):
         self.client = client
         self.health = health
         self.timeout = timeout_s
         self.first_token_timeout = first_token_timeout_s
         self.rate_limit_max_wait = rate_limit_max_wait_s
+        self.overload_retries = overload_retries
+        self.overload_backoff = overload_backoff_s
 
     async def run(
         self, candidates: list[ModelInfo], body: dict[str, Any], max_attempts: int = 4
@@ -133,35 +139,42 @@ class Executor:
         waits: list[float] = []
         for i, m in enumerate(candidates[:max_attempts]):
             n = start_n + i
-            url, headers, payload = build_request(m, body)
-            start = time.monotonic()
-            try:
-                if stream:
-                    return await self._stream(m, url, headers, payload, n, start)
-                r = await self.client.post(url, headers=headers, json=payload, timeout=self.timeout)
-                if r.status_code in RETRYABLE or r.status_code >= 500:
-                    raise UpstreamError(r.status_code, r.content, dict(r.headers))
-                if r.status_code >= 400:
-                    # the request itself is the problem: do not penalise the model
-                    raise UpstreamError(r.status_code, r.content, dict(r.headers))
-                lat = time.monotonic() - start
-                self.health.record_success(m.id, lat)
-                return Result(m, n, r.status_code, body=r.json(), latency_s=lat)
-            except UpstreamError as e:
-                if e.status not in RETRYABLE and e.status < 500:
-                    raise
-                if e.status == 429:
-                    wait = retry_after_seconds(e.headers)
-                    self.health.record_rate_limit(m.id, wait)
-                    waits.append(wait if wait is not None else self.health.cooldown)
-                    attempts.append((m.id, "HTTP 429 (too many requests)"))
-                else:
+            for t in range(1 + self.overload_retries):
+                try:
+                    return await self._attempt(m, body, n, stream)
+                except UpstreamError as e:
+                    if e.status not in RETRYABLE and e.status < 500:
+                        raise
+                    if e.status in OVERLOADED and t < self.overload_retries:
+                        # "busy right now": often gone a second later, so try this model again
+                        await asyncio.sleep(self.overload_backoff * (t + 1))
+                        continue
+                    if e.status == 429:
+                        wait = retry_after_seconds(e.headers)
+                        self.health.record_rate_limit(m.id, wait)
+                        waits.append(wait if wait is not None else self.health.cooldown)
+                        attempts.append((m.id, "HTTP 429 (too many requests)"))
+                    else:
+                        self.health.record_failure(m.id)
+                        label = " (provider overloaded or down)" if e.status in OVERLOADED else ""
+                        attempts.append((m.id, f"HTTP {e.status}{label}"))
+                except (httpx.HTTPError, asyncio.TimeoutError, ValueError) as e:
                     self.health.record_failure(m.id)
-                    attempts.append((m.id, f"HTTP {e.status}"))
-            except (httpx.HTTPError, asyncio.TimeoutError, ValueError) as e:
-                self.health.record_failure(m.id)
-                attempts.append((m.id, type(e).__name__))
+                    attempts.append((m.id, type(e).__name__))
+                break
         raise AllFailedError(attempts, waits)
+
+    async def _attempt(self, m: ModelInfo, body: dict[str, Any], n: int, stream: bool) -> Result:
+        url, headers, payload = build_request(m, body)
+        start = time.monotonic()
+        if stream:
+            return await self._stream(m, url, headers, payload, n, start)
+        r = await self.client.post(url, headers=headers, json=payload, timeout=self.timeout)
+        if r.status_code >= 400:
+            raise UpstreamError(r.status_code, r.content, dict(r.headers))
+        lat = time.monotonic() - start
+        self.health.record_success(m.id, lat)
+        return Result(m, n, r.status_code, body=r.json(), latency_s=lat)
 
     async def _stream(
         self,

@@ -35,6 +35,9 @@ SPEED = {"qwen3:8b": 1.6, "gemma3:4b": 1.0, "large-120b": 1.2, "flash-lite": 1.4
 # Many Requests with a Retry-After, like a free tier's requests-per-minute limit. 0 = no limit.
 RATE_LIMIT_PER_10S = 4
 
+# stand-in providers that answer 503 Service Unavailable, to try outages (tests use this)
+DOWN: set[str] = set()
+
 FREE_PROVIDERS = {"fastfree": "large-120b", "flashfree": "flash-lite", "openfree": "open-31b"}
 
 
@@ -98,6 +101,8 @@ def make_demo_app() -> FastAPI:
     async def chat(where: str, request: Request) -> Any:
         body = await request.json()
         model = body.get("model", "?")
+        if where in DOWN:
+            return JSONResponse({"error": {"message": "overloaded (demo)"}}, status_code=503)
         if where == "fastfree" and RATE_LIMIT_PER_10S:
             now = time.monotonic()
             while recent and now - recent[0] > 10:
