@@ -21,6 +21,7 @@ from .executor import AllFailedError, Executor, UpstreamError
 from .features import inspect_request
 from .health import Health
 from .models import Decision, NoRouteError, Prefs
+from .orchestrator import Orchestrator
 from .registry import Registry
 from .router import VIRTUAL_MODELS, route
 from .storage import DecisionLog
@@ -46,17 +47,19 @@ def create_app(
         health = Health()
         registry = Registry(config, http)
         await registry.refresh()
+        executor = Executor(
+            http,
+            health,
+            config.request_timeout_seconds,
+            config.first_token_timeout_seconds,
+        )
         state.update(
             http=http,
             health=health,
             registry=registry,
-            executor=Executor(
-                http,
-                health,
-                config.request_timeout_seconds,
-                config.first_token_timeout_seconds,
-            ),
+            executor=executor,
             log=DecisionLog(config.log.path),
+            orchestrator=Orchestrator(registry, executor, config, health),
         )
 
         async def refresher() -> None:
@@ -126,6 +129,7 @@ def create_app(
                 "capability": m.capability,
                 "cost_in": m.cost_in,
                 "cost_out": m.cost_out,
+                "cost_known": m.local or m.cost_known,
                 "health": snap.get(m.id),
             }
             for m in reg.all()
@@ -209,6 +213,7 @@ def create_app(
         return {
             **out,
             "reason": d.reason,
+            "summary": d.summary,
             "candidates": [m.id for m in d.candidates[:5]],
         }
 
@@ -266,11 +271,14 @@ def create_app(
                     raise NoRouteError(
                         f"'{requested}' is hosted, but this request must stay on your machine."
                     )
-                decision = Decision([m], f.tier, f"explicit model {m.id}", f.private)
+                decision = Decision(
+                    [m], f.tier, f"explicit model {m.id}", f.private,
+                    summary=f"You asked for {m.name} directly.",
+                )
         except NoRouteError as e:
             log.add(requested=requested, chosen=None, tier=f.tier, reason=str(e),
                     private=int(f.private), tokens_est=f.tokens, fallbacks=0,
-                    latency_ms=0, status="no_route")
+                    latency_ms=0, status="no_route", summary=str(e))
             return _error(422, str(e), "no_route")
 
         try:
@@ -290,18 +298,95 @@ def create_app(
 
         log.add(requested=requested, chosen=result.model.id, tier=decision.tier,
                 reason=decision.reason, private=int(decision.private), tokens_est=f.tokens,
-                fallbacks=result.fallbacks, latency_ms=int(result.latency_s * 1000), status="ok")
+                fallbacks=result.fallbacks, latency_ms=int(result.latency_s * 1000), status="ok",
+                summary=decision.summary + (
+                    f" The first choice failed, so {result.model.name} answered."
+                    if result.fallbacks else ""
+                ))
         route_headers = {
             "X-Route-Model": result.model.id,
             "X-Route-Tier": decision.tier,
             "X-Route-Reason": decision.reason.encode("ascii", "replace").decode()[:400],
             "X-Route-Fallbacks": str(result.fallbacks),
+            "X-Route-Summary": decision.summary.encode("ascii", "replace").decode()[:400],
         }
         if result.stream is not None:
             return StreamingResponse(
                 result.stream, media_type="text/event-stream", headers=route_headers
             )
         return JSONResponse(result.body, headers=route_headers)
+
+    # ----- tasks: split, route, run, merge -----
+    @app.post("/router/tasks")
+    async def start_task(request: Request) -> Any:
+        if not authorized(request):
+            return _error(401, "Invalid API key.", "unauthorized")
+        try:
+            data = await request.json()
+            task = str(data["task"]).strip()
+            if not task:
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            return _error(400, "Send JSON like {\"task\": \"...\"}.", "invalid_request")
+        prefs = Prefs(
+            prefer=data.get("prefer") or config.prefer,
+            local_only=bool(data.get("local_only")) or config.privacy.default == "local-only",
+            max_cost_usd=config.budget.max_cost_per_request_usd,
+        )
+        run = state["orchestrator"].start(task, prefs)
+        return run.snapshot()
+
+    @app.get("/router/tasks")
+    async def list_tasks(request: Request) -> Any:
+        if not authorized(request):
+            return _error(401, "Invalid API key.", "unauthorized")
+        runs = list(state["orchestrator"].runs.values())[::-1]
+        return [
+            {"id": r.id, "task": r.task[:200], "status": r.status, "created": r.created,
+             "steps": len(r.steps), "cost_usd": round(r.total_cost(), 6),
+             "local_share": r.local_share()}
+            for r in runs
+        ]
+
+    @app.get("/router/tasks/{run_id}")
+    async def get_task(run_id: str, request: Request) -> Any:
+        if not authorized(request):
+            return _error(401, "Invalid API key.", "unauthorized")
+        run = state["orchestrator"].runs.get(run_id)
+        if run is None:
+            return _error(404, "No such task.", "not_found")
+        return run.snapshot()
+
+    @app.get("/router/tasks/{run_id}/events")
+    async def task_events(run_id: str, request: Request) -> Any:
+        """Server-sent events: every past event first, then live ones until the task ends."""
+        if not authorized(request):
+            return _error(401, "Invalid API key.", "unauthorized")
+        orch: Orchestrator = state["orchestrator"]
+        run = orch.runs.get(run_id)
+        if run is None:
+            return _error(404, "No such task.", "not_found")
+        queue = orch.subscribe(run)
+
+        async def stream() -> AsyncIterator[bytes]:
+            import json
+
+            try:
+                while True:
+                    try:
+                        event = await asyncio.wait_for(queue.get(), timeout=15)
+                    except asyncio.TimeoutError:
+                        yield b": keep-alive\n\n"
+                        continue
+                    yield f"data: {json.dumps(event)}\n\n".encode()
+                    if event["type"] == "finished":
+                        break
+            finally:
+                if queue in run.listeners:
+                    run.listeners.remove(queue)
+
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache"})
 
     ui_dir = Path(__file__).parent / "ui"
     if ui_dir.is_dir():

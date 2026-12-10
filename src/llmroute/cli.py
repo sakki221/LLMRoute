@@ -20,14 +20,111 @@ from .router import route
 def _cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
+    from .config import resolve_config_path
     from .server import create_app
 
     cfg = load_config(args.config)
     host = args.host or cfg.server.host
     port = args.port or cfg.server.port
     print(f"llmroute {__version__} listening on http://{host}:{port}/v1")
-    uvicorn.run(create_app(cfg), host=host, port=port, log_level="info")
+    app = create_app(cfg, config_path=resolve_config_path(args.config))
+    uvicorn.run(app, host=host, port=port, log_level="info")
     return 0
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from .demo import demo_client, demo_config
+    from .server import create_app
+
+    cfg = demo_config()
+    cfg.server.host, cfg.server.port = args.host, args.port
+    url = f"http://{args.host}:{args.port}"
+    print(f"llmroute {__version__} DEMO MODE (stand-in models, no keys needed)")
+    print(f"Dashboard: {url}/   API: {url}/v1")
+    app = create_app(cfg, client=demo_client(), config_path="(demo mode: built-in settings)")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    """Split a task into steps, route each one, run them and merge the answer."""
+    from .executor import Executor
+    from .orchestrator import Orchestrator
+
+    async def go() -> int:
+        if args.demo:
+            from .demo import demo_client, demo_config
+
+            cfg, client = demo_config(), demo_client()
+        else:
+            cfg, client = load_config(args.config), httpx.AsyncClient(timeout=120)
+        reg = Registry(cfg, client)
+        await reg.refresh()
+        health = Health()
+        orch = Orchestrator(reg, Executor(client, health), cfg, health)
+        run = orch.start(args.task)
+        queue = orch.subscribe(run)
+        while True:
+            e = await queue.get()
+            t = e["type"]
+            if t == "planner_started":
+                print(f"planning with {e['model']}...")
+            elif t == "plan":
+                for s in e["steps"]:
+                    deps = f" (after {', '.join(s['depends_on'])})" if s["depends_on"] else ""
+                    print(f"  {s['id']} {s['title']}{deps} -> {s['model']}")
+            elif t == "step_done":
+                print(f"  done {e['step']} on {e['model']} in {e['latency_ms']} ms")
+            elif t == "step_failed":
+                print(f"  FAILED {e['step']}: {e['error']}")
+            elif t == "merger_started":
+                print(f"merging with {e['model']}...")
+            elif t == "finished":
+                break
+        await client.aclose()
+        if run.status != "done":
+            print(f"failed: {run.error}")
+            return 1
+        share = run.local_share()
+        print(f"\n{run.final}\n")
+        print(f"cost ${run.total_cost():.5f}, {run.total_tokens()} tokens, "
+              f"{'' if share is None else f'{share:.0%} on this computer, '}"
+              f"{run.finished - run.created:.1f} s")
+        return 0
+
+    return asyncio.run(go())
+
+
+def _cmd_orch_eval(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from .executor import Executor
+    from .lab import orch_eval
+
+    async def go() -> int:
+        if args.demo:
+            from .demo import demo_client, demo_config
+
+            cfg, client = demo_config(), demo_client()
+        else:
+            cfg, client = load_config(args.config), httpx.AsyncClient(timeout=180)
+        reg = Registry(cfg, client)
+        await reg.refresh()
+        health = Health()
+        tasks = orch_eval.load_tasks(Path(args.tasks))[: args.limit or None]
+        print(f"Evaluating {len(tasks)} tasks (two answers and one judgement each)...")
+        results = await orch_eval.evaluate(
+            tasks, reg, Executor(client, health), cfg, health,
+            strong=args.strong, judge=args.judge, seed=args.seed,
+        )
+        await client.aclose()
+        path = orch_eval.write(results, Path(args.out), demo=args.demo)
+        print(path.read_text(encoding="utf-8"))
+        return 0
+
+    return asyncio.run(go())
 
 
 def _cmd_app(args: argparse.Namespace) -> int:
@@ -79,7 +176,8 @@ def _cmd_explain(args: argparse.Namespace) -> int:
             print(f"no route: {e}")
             return 2
         print(f"chosen: {d.candidates[0].id}")
-        print(f"why: {d.reason}")
+        print(f"why: {d.summary}")
+        print(f"details: {d.reason}")
         print("fallbacks: " + (", ".join(m.id for m in d.candidates[1:4]) or "none"))
         return 0
 
@@ -184,6 +282,26 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--prefer", choices=["local", "cheapest", "fastest", "best"])
     e.add_argument("--local-only", action="store_true")
     e.set_defaults(fn=_cmd_explain)
+
+    dm = sub.add_parser("demo", help="run the dashboard with stand-in models (no keys needed)")
+    dm.add_argument("--host", default="127.0.0.1")
+    dm.add_argument("--port", type=int, default=4000)
+    dm.set_defaults(fn=_cmd_demo)
+
+    rn = sub.add_parser("run", help="split a task into steps, route each, and merge the answer")
+    rn.add_argument("task")
+    rn.add_argument("--demo", action="store_true", help="use stand-in models")
+    rn.set_defaults(fn=_cmd_run)
+
+    oe = sub.add_parser("orch-eval", help="compare split-and-route against one strong model")
+    oe.add_argument("--tasks", default="examples/orch_tasks.jsonl")
+    oe.add_argument("--strong", help="baseline model id (default: the strongest configured)")
+    oe.add_argument("--judge", help="judge model id (default: same as --strong)")
+    oe.add_argument("--limit", type=int, default=0, help="only the first N tasks")
+    oe.add_argument("--out", default="results/orchestration")
+    oe.add_argument("--seed", type=int, default=0)
+    oe.add_argument("--demo", action="store_true", help="use stand-in models")
+    oe.set_defaults(fn=_cmd_orch_eval)
 
     k = sub.add_parser("keys", help="show which providers have an API key set")
     k.set_defaults(fn=_cmd_keys)

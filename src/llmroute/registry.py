@@ -97,8 +97,9 @@ class Registry:
                 context=m.context,
                 vision=m.vision,
                 tools=m.tools,
-                cost_in=m.cost_in,
-                cost_out=m.cost_out,
+                cost_in=m.cost_in or 0.0,
+                cost_out=m.cost_out or 0.0,
+                cost_known=m.cost_in is not None or m.cost_out is not None,
                 capability=m.capability,
             )
         return out
