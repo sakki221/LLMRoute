@@ -101,6 +101,30 @@ def test_answers_must_be_backed_by_their_quotes(text, quotes, ok):
     assert (checks.unsupported(text, quotes, SRC, "how much is express?") is None) is ok
 
 
+def test_doubts_about_a_small_models_answer():
+    src = {"a": "You can use one discount code per order. Prices do not include tax."}
+
+    def doubt(text, question, quote="You can use one discount code per order"):
+        return checks.doubt(text, [("a", quote)], src, question, vocabulary={"mug"})
+
+    ask = "Do you offer student discounts?"
+    assert "student" in doubt("We offer student discounts, only one code per order.", ask)
+    assert doubt("Sorry, we don't list a student discount.", ask) is None
+    assert doubt("Use one discount code per mug order.", "a discount on a mug?") is None
+    assert doubt("Prices include tax.", "tax?", "Prices do not include tax") is not None
+
+
+def test_a_doubtful_answer_goes_to_the_strong_model():
+    code = "You can use one discount code per order"
+    wrong = answer("We offer student discounts, one code per order.",
+                   "payments#discount-codes", code)
+    models = Models([wrong], [UNSURE])
+    with client(models) as c:
+        assert say(c, "Do you offer student discounts?")["status"] == "waiting"
+    assert models.hosts() == ["localhost", "api.openai.com"]
+    assert '"temperature":0' in models.seen[0][1] and "temperature" not in models.seen[1][1]
+
+
 def test_redaction_is_stable_and_reversible():
     r = checks.Redactor()
     text = "I'm bob@corp.example, call +1 (555) 010-2345. Again: bob@corp.example"

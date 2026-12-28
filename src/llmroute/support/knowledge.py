@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
+from collections.abc import Container
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -73,6 +74,11 @@ class Knowledge:
         self._sizes = [sum(c.values()) for c in self._counts]
         self._mean = sum(self._sizes) / len(sections)
         self._df = Counter(w for c in self._counts for w in c)
+
+    @property
+    def vocabulary(self) -> Container[str]:
+        """Every word the documents use, as `words` writes it."""
+        return self._df
 
     def search(self, query: str, k: int = 4) -> list[Section]:
         n = len(self.sections)

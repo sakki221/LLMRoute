@@ -6,7 +6,7 @@ A model writes the answer. These functions decide whether the customer gets to s
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
 
 from ..features import private_matches
 from .knowledge import words
@@ -75,6 +75,9 @@ def needs_person_now(text: str) -> str | None:
     return None
 
 
+_NEGATIVE = re.compile(r"\b(no|not|never|cannot|unable|sorry|unfortunately)\b|n['’]t\b", re.I)
+
+
 def wants_refund(text: str) -> bool:
     return bool(re.search(r"\b(refund(ed)?|money back|reimburse\w*)\b", text, re.I))
 
@@ -95,8 +98,7 @@ def unsupported(
 
     Three rules: every quote is really in the source it names, every number in the answer
     comes from a quoted source (or the customer), and the answer shares enough words with them
-    to be about the same thing. This catches made-up facts. It cannot
-    catch every twisted meaning, such as a dropped "not".
+    to be about the same thing. This catches made-up facts, whichever model wrote them.
     """
     quotes = list(quotes)
     if not answer.strip():
@@ -114,4 +116,26 @@ def unsupported(
     said, known = set(words(answer)), set(words(backing))
     if said and len(said & known) / len(said) < 0.25:
         return "The answer has little to do with its sources."
+    return None
+
+
+def doubt(
+    answer: str, quotes: Iterable[tuple[str, str]], sources: dict[str, str], question: str,
+    vocabulary: Container[str],
+) -> str | None:
+    """Signs that a small model misread its sources. Not proof, so a stronger model may still
+    give the same answer; it just gets to look first.
+
+    Either the quote says "not" and the answer doesn't, or the answer agrees to something the
+    customer named that no document mentions (`vocabulary` holds every word they use).
+    """
+    if _NEGATIVE.search(answer):
+        return None
+    if any(_NEGATIVE.search(quote) for _, quote in quotes):
+        return "Its quote says “not”, but the answer does not."
+    known = set(words(" ".join(sources.values())))
+    new = [w for w in dict.fromkeys(re.findall(r"[a-z]+", question.lower()))
+           if any(x in set(words(answer)) - known and x not in vocabulary for x in words(w))]
+    if new:
+        return f"The documents never mention: {', '.join(new)}."
     return None

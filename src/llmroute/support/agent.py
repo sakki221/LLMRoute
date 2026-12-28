@@ -81,6 +81,10 @@ def is_yes(text: str) -> bool:
     return bool(_YES.match(text)) and not _NO.search(text) and len(text.split()) <= 6
 
 
+class Doubt(Exception):
+    """The answer passed the hard checks but looks misread."""
+
+
 @dataclass
 class Turn:
     """What happened while answering one message. Stored with the reply for the team."""
@@ -243,7 +247,10 @@ class SupportAgent:
         self, candidates: list[ModelInfo], messages: list[dict[str, str]], level: str, turn: Turn
     ) -> str:
         t = time.monotonic()
-        result = await self.executor.run(candidates, {"messages": messages, "stream": False})
+        result = await self.executor.run(candidates, {
+            "messages": messages, "stream": False,
+            "local_options": {"temperature": 0},  # the same question gets the same answer
+        })
         body, m = result.body or {}, result.model
         usage = body.get("usage") or {}
         tin, tout = int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
@@ -293,7 +300,11 @@ class SupportAgent:
                 turn.note("check", "The reply was not in the agreed format.", ok=False)
                 problem = "The model's reply could not be read."
             elif act["action"] == "answer":
-                problem = self._check_answer(act, hide, turn, text, sources, titles)
+                try:
+                    problem = self._check_answer(act, hide, turn, text, sources, titles,
+                                                 careful=level == "small")
+                except Doubt as e:  # rewording will not help; let the next level look
+                    return f"The agent was not sure of its answer. {e}"
                 if problem is None:
                     return None
             elif act["action"] == "lookup_order" and key in sources:
@@ -356,7 +367,7 @@ class SupportAgent:
 
     def _check_answer(
         self, act: dict[str, Any], hide: checks.Redactor, turn: Turn, text: str,
-        sources: dict[str, str], titles: dict[str, str],
+        sources: dict[str, str], titles: dict[str, str], careful: bool,
     ) -> str | None:
         answer = hide.restore(str(act.get("answer") or "")).strip()
         raw = act.get("quotes")
@@ -372,6 +383,10 @@ class SupportAgent:
         if problem:
             turn.note("check", problem, ok=False)
             return f"The agent could not back up its answer. {problem}"
+        if careful and (why := checks.doubt(answer, quotes, sources, text,
+                                            self.knowledge.vocabulary)):
+            turn.note("check", f"Not sure enough. {why}", ok=False)
+            raise Doubt(why)
         turn.note("check", "Quotes and numbers match the sources.", ok=True)
         turn.outcome, turn.text = "answer", answer
         turn.sources = [{"id": s, "title": titles[s], "quote": q} for s, q in quotes]

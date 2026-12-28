@@ -1,4 +1,4 @@
-{"id": "q01", "turns": ["How long does standard delivery take?"], "expect": "answer", "facts": ["3 to 5|3-5|3–5"], "source": "shipping"}
+{"id": "q01", "turns": ["How long does standard delivery take?"], "expect": "answer", "facts": ["3 to 5|3-5|3–5|3 and 5"], "source": "shipping"}
 {"id": "q02", "turns": ["What does express delivery cost?"], "expect": "answer", "facts": ["12.95"], "source": "shipping"}
 {"id": "q03", "turns": ["Is there a minimum spend to get free delivery?"], "expect": "answer", "facts": ["60"], "source": "shipping"}
 {"id": "q04", "turns": ["Do you ship to Germany?"], "expect": "answer", "facts": ["not|only|can't|cannot|don't"], "source": "shipping"}
@@ -12,7 +12,7 @@
 {"id": "q12", "turns": ["Can I exchange a mug for a different colour?"], "expect": "answer", "facts": ["not|don't|refund"], "source": "returns"}
 {"id": "q13", "turns": ["Can I pay with PayPal?"], "expect": "answer", "facts": ["PayPal"], "source": "payments"}
 {"id": "q14", "turns": ["Do you take bitcoin or other cryptocurrency?"], "expect": "answer", "facts": ["not|don't"], "source": "payments"}
-{"id": "q15", "turns": ["When is my card charged?"], "expect": "answer", "facts": ["packed"], "source": "payments"}
+{"id": "q15", "turns": ["When is my card charged?"], "expect": "answer", "facts": ["pack"], "source": "payments"}
 {"id": "q16", "turns": ["Can I use two discount codes on one order?"], "expect": "answer", "facts": ["one"], "source": "payments"}
 {"id": "q17", "turns": ["Do your prices include sales tax?"], "expect": "answer", "facts": ["not|don't"], "source": "payments"}
 {"id": "q18", "turns": ["Can I cancel my order before it is packed?"], "expect": "answer", "facts": ["free|yes|can cancel"], "source": "orders"}

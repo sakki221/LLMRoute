@@ -696,8 +696,8 @@ async function renderSupport() {
     h("div", { class: "examples" }, SUPPORT_EXAMPLES.map((t) => h("button", { class: "chip", type: "button", onclick: () => input.send(t) }, t))));
   const paint = () => {
     if (!convo) { delete msgs.dataset.key; msgs.replaceChildren(starters()); note.hidden = true; trace.replaceChildren(...[].concat(traceView())); return; }
+    note.hidden = convo.status === "agent"; // before painting: it changes the space for messages
     paintMessages(msgs, convo, "customer", busy ? h("div", { class: "msg agent typing", "aria-label": "Writing a reply" }, h("i"), h("i"), h("i")) : null);
-    note.hidden = convo.status === "agent";
     note.textContent = convo.status === "waiting" ? "A person on the team has this conversation. Reply as them from the Inbox." : "This conversation is closed. Write again to reopen it.";
     trace.replaceChildren(...[].concat(traceView([...convo.messages].reverse().find((m) => m.role === "agent"))));
   };

@@ -78,7 +78,10 @@ def retry_after_seconds(headers: dict[str, str]) -> float | None:
 
 def build_request(m: ModelInfo, body: dict[str, Any]) -> tuple[str, dict[str, str], dict[str, Any]]:
     payload = copy.deepcopy(body)
-    payload.pop("route", None)  # our own extension field
+    payload.pop("route", None)  # our own extension fields
+    local_options = payload.pop("local_options", None)  # some hosted models reject these
+    if m.local and isinstance(local_options, dict):
+        payload.update(local_options)
     payload["model"] = m.name
     headers = {"Content-Type": "application/json"}
     if m.api_key_env:
