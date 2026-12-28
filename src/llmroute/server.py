@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -26,6 +26,9 @@ from .orchestrator import Orchestrator
 from .registry import Registry
 from .router import VIRTUAL_MODELS, budget_problem, route
 from .storage import DecisionLog
+from .support.agent import SupportAgent
+from .support.api import support_router
+from .support.store import SupportStore
 
 
 def _error(status: int, message: str, code: str = "router_error") -> JSONResponse:
@@ -79,6 +82,9 @@ def create_app(
             log=DecisionLog(config.log.path),
             orchestrator=Orchestrator(registry, executor, config, health),
         )
+        state["support"] = SupportAgent(
+            registry, executor, config, health, SupportStore(config.support_path()), state["log"]
+        )
 
         async def refresher() -> None:
             while True:
@@ -91,6 +97,7 @@ def create_app(
         finally:
             task.cancel()
             state["log"].close()
+            state["support"].store.close()
             if client is None:
                 await http.aclose()
 
@@ -354,6 +361,12 @@ def create_app(
                 result.stream, media_type="text/event-stream", headers=route_headers
             )
         return JSONResponse(result.body, headers=route_headers)
+
+    def require_key(request: Request) -> None:
+        if not authorized(request):
+            raise HTTPException(401, "Invalid API key.")
+
+    app.include_router(support_router(lambda: state["support"], require_key))
 
     # ----- tasks: split, route, run, merge -----
     @app.post("/router/tasks")

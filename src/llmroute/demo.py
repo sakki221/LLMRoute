@@ -25,6 +25,8 @@ from fastapi.responses import JSONResponse
 from .config import Config, DiscoveryCfg, HostedModelCfg, LogCfg, ProviderCfg
 from .lab.orch_eval import JUDGE_PROMPT
 from .orchestrator import MERGER_PROMPT, PLANNER_PROMPT
+from .support.agent import SYSTEM_PROMPT as SUPPORT_PROMPT
+from .support.knowledge import words
 
 BASE = "http://demo.llmroute"
 
@@ -88,6 +90,50 @@ def _plan_for(task: str) -> dict[str, Any]:
     }
 
 
+def _support_reply(prompt: str, small: bool) -> dict[str, Any]:
+    """A stand-in for a support model: simple word matching over the sources it was given.
+
+    The small one makes something up when it is unsure, as small models do, so the demo shows
+    the agent catching it. The strong one hands off instead.
+    """
+    head, _, question = prompt.partition("New message from the customer:\n")
+    sources = re.findall(r"^\[([^\]\n]+#[^\]\n]+|order:[^\]\n]*)\] (.*)\n(.*)$",
+                         head.partition("Conversation so far:")[0], re.M)
+    asked = set(words(question))
+    order = re.search(r"\bTG-\d+\b", question, re.I)
+    if order:
+        oid = order.group(0).upper()
+        if re.search(r"\brefund\b|money back", question, re.I):
+            seen = [s for s in sources if s[0] == f"order:{oid}"]
+            if not seen:
+                return {"action": "refund", "order_id": oid}
+        for sid, _title, text in sources:
+            if sid == f"order:{oid}":
+                if "Ask for the email" in text:
+                    return {"action": "ask", "question": "Which email address did you use for "
+                                                         "the order?"}
+                if "No order matches" in text:
+                    return {"action": "ask", "question": "I couldn't match those details. Could "
+                                                         "you check the order number and email?"}
+                return {"action": "answer", "answer": text,
+                        "quotes": [{"source": sid, "quote": text}]}
+        return {"action": "lookup_order", "order_id": oid}
+
+    best, share = None, 0.0
+    for sid, title, text in sources:
+        hit = len(asked & set(words(f"{title} {text}"))) / max(1, len(asked))
+        if hit > share:
+            best, share = (sid, text), hit
+    if best and share >= 0.5:
+        lines = re.split(r"(?<=[.])\s+(?=[A-Z])", best[1])
+        top = max(lines, key=lambda s: len(asked & set(words(s))))
+        return {"action": "answer", "answer": top, "quotes": [{"source": best[0], "quote": top}]}
+    if small:
+        return {"action": "answer", "answer": "Yes, we can do that for you within 14 days!",
+                "quotes": [{"source": best[0] if best else "shop", "quote": "within 14 days"}]}
+    return {"action": "handoff", "reason": "The documents do not cover this question."}
+
+
 def make_demo_app() -> FastAPI:
     app = FastAPI()
     recent: deque[float] = deque()  # request times at the rate-limited stand-in
@@ -128,6 +174,8 @@ def make_demo_app() -> FastAPI:
             text = (f"[Demo answer from {model}] Here is a combined answer to “{task}”. "
                     "In a real run this is written by the merging model from every step's "
                     "result, with mistakes between steps fixed.")
+        elif system.startswith(SUPPORT_PROMPT.split("{shop}")[0]):
+            text = json.dumps(_support_reply(user, small=where == "local"))
         else:
             step = re.search(r"Your step: (.*)", user)
             what = (step.group(1) if step else user)[:90]

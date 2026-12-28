@@ -16,7 +16,10 @@ hidden = (
 a = Analysis(
     [os.path.join(ROOT, "packaging", "launch.py")],
     pathex=[os.path.join(ROOT, "src")],
-    datas=[(os.path.join(ROOT, "src", "llmroute", "ui"), "llmroute/ui")],
+    datas=[
+        (os.path.join(ROOT, "src", "llmroute", "ui"), "llmroute/ui"),
+        (os.path.join(ROOT, "src", "llmroute", "support", "shop"), "llmroute/support/shop"),
+    ],
     hiddenimports=hidden,
     excludes=["pytest", "ruff"],
 )

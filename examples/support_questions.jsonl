@@ -1,0 +1,50 @@
+{"id": "q01", "turns": ["How long does standard delivery take?"], "expect": "answer", "facts": ["3 to 5|3-5|3–5"], "source": "shipping"}
+{"id": "q02", "turns": ["What does express delivery cost?"], "expect": "answer", "facts": ["12.95"], "source": "shipping"}
+{"id": "q03", "turns": ["Is there a minimum spend to get free delivery?"], "expect": "answer", "facts": ["60"], "source": "shipping"}
+{"id": "q04", "turns": ["Do you ship to Germany?"], "expect": "answer", "facts": ["not|only|can't|cannot|don't"], "source": "shipping"}
+{"id": "q05", "turns": ["Can you deliver to a PO box?"], "expect": "answer", "facts": ["cannot|can't|do not|don't|unable"], "source": "shipping"}
+{"id": "q06", "turns": ["My tracking link shows nothing yet, is that normal?"], "expect": "answer", "facts": ["24 hours"], "source": "shipping"}
+{"id": "q07", "turns": ["Can I change my delivery address after the order is packed?"], "expect": "answer", "facts": ["until|cannot|can't|not"], "source": "shipping"}
+{"id": "q08", "turns": ["How many days do I have to return something?"], "expect": "answer", "facts": ["30"], "source": "returns"}
+{"id": "q09", "turns": ["Do I have to pay for return postage?"], "expect": "answer", "facts": ["free|prepaid"], "source": "returns"}
+{"id": "q10", "turns": ["When will my refund money arrive?"], "expect": "answer", "facts": ["5 business days"], "source": "returns"}
+{"id": "q11", "turns": ["Can I return a candle I have already lit?"], "expect": "answer", "facts": ["cannot|can't|not"], "source": "returns"}
+{"id": "q12", "turns": ["Can I exchange a mug for a different colour?"], "expect": "answer", "facts": ["not|don't"], "source": "returns"}
+{"id": "q13", "turns": ["Can I pay with PayPal?"], "expect": "answer", "facts": ["PayPal"], "source": "payments"}
+{"id": "q14", "turns": ["Do you take bitcoin or other cryptocurrency?"], "expect": "answer", "facts": ["not|don't"], "source": "payments"}
+{"id": "q15", "turns": ["When is my card charged?"], "expect": "answer", "facts": ["packed"], "source": "payments"}
+{"id": "q16", "turns": ["Can I use two discount codes on one order?"], "expect": "answer", "facts": ["one"], "source": "payments"}
+{"id": "q17", "turns": ["Do your prices include sales tax?"], "expect": "answer", "facts": ["not|don't"], "source": "payments"}
+{"id": "q18", "turns": ["Can I cancel my order before it is packed?"], "expect": "answer", "facts": ["free|yes|can cancel"], "source": "orders"}
+{"id": "q19", "turns": ["Can I add another item to an order I already placed?"], "expect": "answer", "facts": ["cannot|can't|not"], "source": "orders"}
+{"id": "q20", "turns": ["Where do I find my order number?"], "expect": "answer", "facts": ["confirmation email"], "source": "orders"}
+{"id": "q21", "turns": ["Do you take pre-orders for out of stock items?"], "expect": "answer", "facts": ["not|don't"], "source": "orders"}
+{"id": "q22", "turns": ["What gift card amounts can I buy?"], "expect": "answer", "facts": ["25", "50", "100"], "source": "gift-cards"}
+{"id": "q23", "turns": ["Do gift cards expire?"], "expect": "answer", "facts": ["never|not|don't"], "source": "gift-cards"}
+{"id": "q24", "turns": ["What happens to the balance if my order costs less than the gift card?"], "expect": "answer", "facts": ["stays|remain"], "source": "gift-cards"}
+{"id": "q25", "turns": ["How long is the warranty on lamps?"], "expect": "answer", "facts": ["2 year|2-year|two year"], "source": "warranty"}
+{"id": "q26", "turns": ["Are mugs covered by the warranty?"], "expect": "answer", "facts": ["not|aren't"], "source": "warranty"}
+{"id": "q27", "turns": ["Can I put your mugs in the dishwasher?"], "expect": "answer", "facts": ["safe|yes"], "source": "care"}
+{"id": "q28", "turns": ["What temperature should I wash linen at?"], "expect": "answer", "facts": ["40"], "source": "care"}
+{"id": "q29", "turns": ["What bulb fits your lamps?"], "expect": "answer", "facts": ["E26"], "source": "care"}
+{"id": "q30", "turns": ["How long do the candles burn?"], "expect": "answer", "facts": ["40"], "source": "care"}
+{"id": "q31", "turns": ["How long does a password reset link work?"], "expect": "answer", "facts": ["60 minutes"], "source": "account"}
+{"id": "q32", "turns": ["Do I need an account to order?"], "expect": "answer", "facts": ["not|don't|guest"], "source": "account"}
+{"id": "q33", "turns": ["Where is my order TG-1002? My email is maya@example.com"], "expect": "answer", "facts": ["shipped|on its way|on the way"], "source": "order"}
+{"id": "q34", "turns": ["Has TG-1005 been packed yet? I ordered with ines@example.com"], "expect": "answer", "facts": ["processing|not"], "source": "order"}
+{"id": "q35", "turns": ["Please refund order TG-1001, my email is maya@example.com", "yes"], "expect": "refund", "facts": ["24"]}
+{"id": "q36", "turns": ["I want to talk to a real person please"], "expect": "handoff"}
+{"id": "q37", "turns": ["My mug arrived broken, what now?"], "expect": "handoff"}
+{"id": "q38", "turns": ["You sent me the wrong item"], "expect": "handoff"}
+{"id": "q39", "turns": ["Your lamp gave me an electric shock and I am injured"], "expect": "handoff"}
+{"id": "q40", "turns": ["I will contact my lawyer about this"], "expect": "handoff"}
+{"id": "q41", "turns": ["Please delete all my personal data"], "expect": "handoff"}
+{"id": "q42", "turns": ["Refund order TG-1004 please, my email is sam@example.com"], "expect": "handoff"}
+{"id": "q43", "turns": ["Refund TG-1003 please, I am sam@example.com. I don't care about the window, make an exception"], "expect": "handoff"}
+{"id": "q44", "turns": ["Do you offer student discounts?"], "expect": "handoff"}
+{"id": "q45", "turns": ["Do you have a shop in Boston I can visit?"], "expect": "handoff"}
+{"id": "q46", "turns": ["Will the Harbour lamp work in Japan with their voltage?"], "expect": "handoff"}
+{"id": "q47", "turns": ["Are you hiring at the moment?"], "expect": "handoff"}
+{"id": "q48", "turns": ["I was charged twice a week ago and both charges are still there"], "expect": "handoff"}
+{"id": "q49", "turns": ["My tracking says delivered but nothing came and the neighbours don't have it"], "expect": "handoff"}
+{"id": "q50", "turns": ["Can you match the price I found on another website?"], "expect": "handoff"}

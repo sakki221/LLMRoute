@@ -6,6 +6,8 @@ const PAGES = {
   overview: { title: "Overview", render: renderOverview },
   models: { title: "Models", render: renderModels },
   tasks: { title: "Tasks", render: renderTasks, live: true },
+  support: { title: "Support chat", render: renderSupport, live: true },
+  inbox: { title: "Inbox", render: renderInbox, live: true },
   activity: { title: "Activity", render: renderActivity },
   try: { title: "Try a prompt", render: renderTry, live: true },
   settings: { title: "Settings", render: renderSettings },
@@ -619,6 +621,176 @@ function taskDetail(id) {
   ];
 }
 
+/* ---------- support: the customer's chat, and the team's inbox ---------- */
+const SUPPORT_EXAMPLES = [
+  "How long do I have to return something?",
+  "Where is my order TG-1002? I'm maya@example.com",
+  "Please refund TG-1001, my email is maya@example.com",
+  "Do you offer student discounts?",
+];
+let supportChat = null; // the conversation open in this browser
+
+async function postJSON(path, body) {
+  const r = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || (typeof j.detail === "string" ? j.detail : `Request failed (${r.status})`));
+  return j;
+}
+
+const SPEAKER = { customer: "Customer", agent: "Support agent", person: "Team" };
+function bubble(m, mine) {
+  const sources = m.data?.sources || [];
+  return h("div", { class: `msg ${m.role === mine ? "mine" : ""} ${m.role}` },
+    m.role === mine ? null : h("div", { class: "msg-who" }, SPEAKER[m.role]),
+    h("div", { class: "msg-text" }, m.text),
+    sources.length ? h("details", { class: "msg-src" }, h("summary", null, sources.length === 1 ? `Source: ${sources[0].title}` : `${sources.length} sources`),
+      sources.map((s) => h("blockquote", null, `“${s.quote}”`, h("cite", null, s.title)))) : null);
+}
+
+function traceView(m) {
+  const d = m?.data;
+  if (!d?.trace?.length) return h("p", { class: "muted small" }, "Send a message to see how the agent decides what to say.");
+  return [
+    h("ol", { class: "trace" }, d.trace.map((t) => h("li", { class: t.kind === "check" ? (t.ok ? "ok" : "no") : t.kind },
+      h("div", null, t.text),
+      t.model ? h("div", { class: "muted small num" }, [shortModel(t.model), where(t.local), fmtMs(t.latency_ms), t.local ? "free" : fmtUsd(t.cost_usd)].join(" · ")) : null,
+      t.sources?.length ? h("div", { class: "muted small" }, t.sources.join(" · ")) : null))),
+    h("p", { class: "muted small num trace-total" }, `${fmtInt(d.tokens)} tokens · ${fmtUsd(d.cost_usd)}`),
+  ];
+}
+
+// Redraw a scrolling list only when it changed, so an open source or a scroll position stays put.
+function paintMessages(box, convo, mine, extra) {
+  const key = `${convo.id}:${convo.messages.length}:${extra ? 1 : 0}`;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.replaceChildren(...convo.messages.map((m) => bubble(m, mine)), ...(extra ? [extra] : []));
+  box.scrollTop = box.scrollHeight;
+}
+
+function messageBox(label, placeholder, onSend) {
+  const box = h("textarea", { rows: 1, "aria-label": label, placeholder, maxlength: 4000 });
+  const btn = h("button", { class: "btn btn-primary", type: "submit" }, "Send");
+  const err = h("div", { role: "alert" });
+  const send = async () => {
+    const text = box.value.trim();
+    if (!text || btn.disabled) return;
+    btn.disabled = true; box.value = ""; err.replaceChildren();
+    try { await onSend(text); }
+    catch (e) { box.value = text; err.replaceChildren(h("div", { class: "error" }, e.message)); }
+    btn.disabled = false; box.focus();
+  };
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+  const form = h("form", { class: "chat-input", onsubmit: (e) => { e.preventDefault(); send(); } }, box, btn);
+  return { el: h("div", null, form, err), send: (t) => { box.value = t; return send(); } };
+}
+
+async function renderSupport() {
+  const { shop } = await getJSON("/support/stats");
+  const msgs = h("div", { class: "chat-msgs", "aria-live": "polite" });
+  const note = h("div", { class: "chat-note", hidden: true });
+  const trace = h("div");
+  let convo = null, busy = false;
+
+  const starters = () => h("div", { class: "chat-start" }, h("h3", null, "Hi! How can we help?"),
+    h("div", { class: "examples" }, SUPPORT_EXAMPLES.map((t) => h("button", { class: "chip", type: "button", onclick: () => input.send(t) }, t))));
+  const paint = () => {
+    if (!convo) { delete msgs.dataset.key; msgs.replaceChildren(starters()); note.hidden = true; trace.replaceChildren(...[].concat(traceView())); return; }
+    paintMessages(msgs, convo, "customer", busy ? h("div", { class: "msg agent typing", "aria-label": "Writing a reply" }, h("i"), h("i"), h("i")) : null);
+    note.hidden = convo.status === "agent";
+    note.textContent = convo.status === "waiting" ? "A person on the team has this conversation. Reply as them from the Inbox." : "This conversation is closed. Write again to reopen it.";
+    trace.replaceChildren(...[].concat(traceView([...convo.messages].reverse().find((m) => m.role === "agent"))));
+  };
+  const input = messageBox("Message to support", "Ask about shipping, returns, an order…", async (text) => {
+    const before = convo;
+    busy = true;
+    convo = { id: "new", status: "agent", ...before, messages: [...(before?.messages || []), { role: "customer", text }] };
+    paint();
+    try {
+      convo = await postJSON("/support/messages", { text, conversation_id: before?.id || null });
+      supportChat = convo.id;
+    } catch (e) { convo = before; throw e; }
+    finally { busy = false; delete msgs.dataset.key; paint(); }
+  });
+  const load = async () => {
+    if (!supportChat || busy) return;
+    try {
+      const c = await getJSON(`/support/conversations/${supportChat}`);
+      if (!busy && supportChat === c.id) { convo = c; paint(); }
+    } catch { /* try again on the next tick */ }
+  };
+  const fresh = h("button", { class: "btn btn-ghost", type: "button", onclick: () => { if (!busy) { supportChat = null; convo = null; paint(); } } }, "New chat");
+  await load();
+  paint();
+  const poll = setInterval(load, 2500);
+  cleanup = () => clearInterval(poll);
+  return h("div", { class: "support" },
+    h("section", { class: "card chat" }, h("div", { class: "card-head" }, h("h2", null, `${shop} support`), fresh), msgs, note, input.el),
+    card("How the last reply was made", trace));
+}
+
+const inboxId = () => new URLSearchParams(location.hash.split("?")[1] || "").get("id");
+const CONVO_PILL = { waiting: () => pill("Needs a person", "warn"), agent: () => pill("With the agent", "neutral"), closed: () => pill("Closed", "neutral") };
+
+async function renderInbox() {
+  const list = h("div", { class: "task-list" });
+  const pane = h("section", { class: "card chat" });
+  const id = inboxId();
+  let shown = "";
+
+  const drawList = async () => {
+    const rows = await getJSON("/support/conversations");
+    setInboxCount(rows.filter((c) => c.status === "waiting").length);
+    const key = JSON.stringify(rows);
+    if (list.dataset.key === key) return;
+    list.dataset.key = key;
+    list.replaceChildren(...(rows.length ? rows.map((c) =>
+      h("a", { class: `inbox-item ${c.id === id ? "active" : ""}`, href: `#/inbox?id=${c.id}` },
+        h("span", { class: "t" }, c.preview || "New conversation"),
+        h("span", { class: "inbox-meta" }, CONVO_PILL[c.status](), h("span", { class: "num" }, fmtTime(c.updated))))) :
+      [empty("No conversations yet", "Start one in Support chat, and it will show up here.")]));
+  };
+
+  const msgs = h("div", { class: "chat-msgs" });
+  const head = h("div");
+  const drawPane = (c) => {
+    if (shown !== c.status + c.reason) {
+      shown = c.status + c.reason;
+      const set = (status) => async () => { try { drawPane(await postJSON(`/support/conversations/${id}/status`, { status })); drawList(); } catch { /* the next refresh shows the real state */ } };
+      head.replaceChildren(
+        h("div", { class: "card-head" }, h("h2", null, "Conversation"), h("div", { class: "inbox-actions" },
+          c.status === "waiting" ? h("button", { class: "btn", type: "button", onclick: set("agent") }, "Hand back to agent") : null,
+          c.status !== "closed" ? h("button", { class: "btn", type: "button", onclick: set("closed") }, "Close") : null)),
+        c.status === "waiting" && c.reason ? h("div", { class: "notice inbox-why" }, c.reason) : "");
+    }
+    paintMessages(msgs, c, "person");
+  };
+  if (id) {
+    const input = messageBox("Reply to the customer", "Reply as the team…", async (text) => {
+      drawPane(await postJSON(`/support/conversations/${id}/reply`, { text }));
+      drawList();
+    });
+    pane.append(head, msgs, input.el);
+    drawPane(await getJSON(`/support/conversations/${encodeURIComponent(id)}`));
+  } else {
+    pane.append(empty("Choose a conversation", "Conversations that need a person are at the top, with the reason the agent passed them on."));
+  }
+  await drawList();
+  const poll = setInterval(async () => {
+    try { await drawList(); if (id) drawPane(await getJSON(`/support/conversations/${encodeURIComponent(id)}`)); } catch { /* keep the last view */ }
+  }, 2500);
+  cleanup = () => clearInterval(poll);
+  setTimeout(() => { msgs.scrollTop = msgs.scrollHeight; });
+  return h("div", { class: "support inbox" }, list, pane);
+}
+
+function setInboxCount(n) {
+  const el = document.getElementById("inbox-count");
+  el.hidden = !n;
+  el.textContent = n || "";
+  el.setAttribute("aria-label", `${n} waiting for a person`);
+}
+
 /* ---------- shell ---------- */
 async function show() {
   clearInterval(timer);
@@ -629,9 +801,11 @@ async function show() {
   document.title = `${page.title} · LLMRoute`;
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === (PAGES[key] ? key : "overview")));
 
+  const hash = location.hash;
   const draw = async (first) => {
     try {
       const out = await page.render();
+      if (location.hash !== hash) return; // the reader moved on while this page loaded
       if (page.live && !first) return; // do not wipe what the user is typing or watching
       view.replaceChildren(...[].concat(out).filter(Boolean));
     } catch (e) {
@@ -649,6 +823,7 @@ async function heartbeat() {
     s.className = "status ok";
     document.getElementById("status-text").textContent = "Router running";
     document.getElementById("version").textContent = `Version ${j.version}`;
+    getJSON("/support/stats").then((x) => setInboxCount(x.waiting)).catch(() => {});
   } catch {
     s.className = "status bad";
     document.getElementById("status-text").textContent = "Not reachable";
