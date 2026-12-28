@@ -97,6 +97,7 @@ def _support_reply(prompt: str, small: bool) -> dict[str, Any]:
     the agent catching it. The strong one hands off instead.
     """
     head, _, question = prompt.partition("New message from the customer:\n")
+    question = question.rpartition("\n\n")[0]  # without the format reminder
     sources = re.findall(r"^\[([^\]\n]+#[^\]\n]+|order:[^\]\n]*)\] (.*)\n(.*)$",
                          head.partition("Conversation so far:")[0], re.M)
     asked = set(words(question))

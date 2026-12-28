@@ -623,7 +623,7 @@ function taskDetail(id) {
 
 /* ---------- support: the customer's chat, and the team's inbox ---------- */
 const SUPPORT_EXAMPLES = [
-  "How long do I have to return something?",
+  "How many days do I have to return an item?",
   "Where is my order TG-1002? I'm maya@example.com",
   "Please refund TG-1001, my email is maya@example.com",
   "Do you offer student discounts?",

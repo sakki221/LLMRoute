@@ -57,3 +57,11 @@ server:
   # Without a key, requests from other websites are refused. Allow ones you trust:
   # allowed_origins: ["http://localhost:3000"]
   # allowed_hosts: ["llm.home.example"]
+
+# The support agent. Leave this out to use the built-in sample shop.
+# support:
+#   shop: My Shop
+#   docs: ./my-shop/docs          # a folder of Markdown files; each "## heading" is one topic
+#   orders: ./my-shop/orders.json # same fields as src/llmroute/support/shop/orders.json
+#   refund_limit_usd: 50          # above this, a person decides
+#   refund_window_days: 30

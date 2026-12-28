@@ -137,7 +137,17 @@ def test_made_up_number_is_caught_and_the_strong_model_answers():
         m = last(say(c, "How long do I have to return something?"))
     assert m["text"] == GOOD["answer"] and m["data"]["level"] == "strong"
     assert m["data"]["cost_usd"] > 0
-    assert models.hosts() == ["localhost", "api.openai.com"]
+    # the small model gets one chance to correct itself first
+    assert models.hosts() == ["localhost", "localhost", "api.openai.com"]
+
+
+@pytest.mark.parametrize("first", ["You have 30 days!", MADE_UP,
+                                   {"action": "answer", "answer": GOOD["answer"]}])
+def test_a_small_model_can_correct_itself(first):
+    models = Models([first, GOOD])
+    with client(models) as c:
+        assert last(say(c, "How long do I have to return something?"))["text"] == GOOD["answer"]
+    assert models.hosts() == ["localhost", "localhost"]
 
 
 @pytest.mark.parametrize("strong", [MADE_UP, UNSURE, "not json", 500])

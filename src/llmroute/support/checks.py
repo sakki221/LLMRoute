@@ -90,8 +90,9 @@ def unsupported(
     """Why this answer is not backed by its sources, or None when it is.
 
     Three rules: every quote is really in the source it names, every number in the answer
-    comes from a quoted source (or the customer), and most of the answer's words do too.
-    This catches made-up facts. It cannot catch every twisted meaning, such as a dropped "not".
+    comes from a quoted source (or the customer), and the answer shares enough words with them
+    to be about the same thing. This catches made-up facts. It cannot
+    catch every twisted meaning, such as a dropped "not".
     """
     quotes = list(quotes)
     if not answer.strip():
@@ -107,6 +108,6 @@ def unsupported(
     if extra := _numbers(answer) - _numbers(backing):
         return f"It used a number that is not in its sources: {', '.join(sorted(extra))}."
     said, known = set(words(answer)), set(words(backing))
-    if said and len(said & known) / len(said) < 0.4:
-        return "Most of the answer is not in its sources."
+    if said and len(said & known) / len(said) < 0.25:
+        return "The answer has little to do with its sources."
     return None

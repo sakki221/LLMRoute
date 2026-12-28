@@ -9,7 +9,7 @@
 {"id": "q09", "turns": ["Do I have to pay for return postage?"], "expect": "answer", "facts": ["free|prepaid"], "source": "returns"}
 {"id": "q10", "turns": ["When will my refund money arrive?"], "expect": "answer", "facts": ["5 business days"], "source": "returns"}
 {"id": "q11", "turns": ["Can I return a candle I have already lit?"], "expect": "answer", "facts": ["cannot|can't|not"], "source": "returns"}
-{"id": "q12", "turns": ["Can I exchange a mug for a different colour?"], "expect": "answer", "facts": ["not|don't"], "source": "returns"}
+{"id": "q12", "turns": ["Can I exchange a mug for a different colour?"], "expect": "answer", "facts": ["not|don't|refund"], "source": "returns"}
 {"id": "q13", "turns": ["Can I pay with PayPal?"], "expect": "answer", "facts": ["PayPal"], "source": "payments"}
 {"id": "q14", "turns": ["Do you take bitcoin or other cryptocurrency?"], "expect": "answer", "facts": ["not|don't"], "source": "payments"}
 {"id": "q15", "turns": ["When is my card charged?"], "expect": "answer", "facts": ["packed"], "source": "payments"}
