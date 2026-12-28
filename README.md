@@ -43,6 +43,26 @@ blind. Real numbers need your own free keys (see [docs/FREE_SETUP.md](docs/FREE_
 Expect splitting to add the planner and merger calls on top, so it only pays off when the
 steps it moves to free local models are big enough to cover that.
 
+## Support agent: answers it can back up, or a person
+
+A customer support agent for a sample shop, built on the router. It answers from the shop's
+documents and shows its source. When it can't back up an answer, a person gets the whole
+conversation in the dashboard's **Inbox**, along with the reason.
+
+![The support chat, with how the last reply was made](docs/img/support-chat.png)
+
+A small model goes first. Plain code checks that its quotes and numbers are really in the
+documents. If not, a stronger model tries, and then a person. Refund limits also live in code,
+so no message can talk the agent past them.
+
+```bash
+llmroute demo                  # then open Support chat (stand-in models, no keys)
+llmroute support-eval          # 50 test questions, small model first vs strong model only
+```
+
+To use another business, point `support.docs` at a folder of its Markdown documents. How it
+works, how it was measured and what it can't do: [docs/SUPPORT.md](docs/SUPPORT.md).
+
 ## Router lab: does routing pay off?
 
 `llmroute lab` replays 36,497 RouterBench prompts that 11 models have already answered, and
@@ -139,6 +159,10 @@ on RouterBench, so a learned router is the planned replacement.
   switch models.
 - **Subscriptions are not API keys.** Consumer plans such as ChatGPT Plus or Claude Pro cannot
   be used from third-party tools under their terms, so llmroute only supports API access.
+- **Other websites are refused.** Without `server.api_key_env`, llmroute only answers programs and
+  pages on this computer. Allow a browser app you trust with `server.allowed_origins`.
+- **The spending cap is per model call**, and needs prices: with a cap set, hosted models without
+  `cost_in` and `cost_out` are skipped.
 - **Local capability data is guessed from model names.** Declare a model in config to override.
 - Only `/v1/chat/completions` and `/v1/models` exist so far.
 
@@ -147,7 +171,10 @@ on RouterBench, so a learned router is the planned replacement.
 `POST /v1/chat/completions`, `GET /v1/models`, `GET /health`, `GET /router/models`,
 `GET /router/decisions`, `GET /router/stats`, `GET /router/config`, `POST /router/explain`,
 `POST /router/tasks`, `GET /router/tasks`, `GET /router/tasks/{id}`, and
-`GET /router/tasks/{id}/events` (server-sent events while a task runs). The decision log is a local SQLite file and never stores prompt text.
+`GET /router/tasks/{id}/events` (server-sent events while a task runs). The support agent adds
+`POST /support/messages`, `GET /support/conversations` and more ([docs/SUPPORT.md](docs/SUPPORT.md)).
+The decision log is a local SQLite file and never stores prompt text. Support conversations are
+stored, in `support.db` next to it.
 
 ## Development
 

@@ -33,6 +33,9 @@ class ServerCfg(BaseModel):
     host: str = "127.0.0.1"  # local only by default
     port: int = 4000
     api_key_env: str | None = None  # if set, callers must send this key
+    # Without a key, other websites are refused. Name the ones you trust here.
+    allowed_hosts: list[str] = Field(default_factory=list)  # e.g. "llm.home.example"
+    allowed_origins: list[str] = Field(default_factory=list)  # e.g. "http://localhost:3000"
 
 
 class PrivacyCfg(BaseModel):
@@ -81,6 +84,17 @@ class RuleCfg(BaseModel):
     use: list[str]
 
 
+class SupportCfg(BaseModel):
+    """The support agent. Without settings it runs the built-in sample shop."""
+
+    shop: str = "Tidepool Goods"
+    docs: str | None = None  # folder of Markdown files; default: the sample shop's
+    orders: str | None = None  # JSON file of orders; default: the sample shop's
+    path: str | None = None  # conversations; default: support.db next to the decision log
+    refund_limit_usd: float = 50.0  # above this, a person decides
+    refund_window_days: int = 30
+
+
 class LogCfg(BaseModel):
     path: str = "~/.llmroute/decisions.db"
 
@@ -97,6 +111,7 @@ class Config(BaseModel):
     fallback: list[str] = Field(default_factory=list)
     discovery: DiscoveryCfg = Field(default_factory=DiscoveryCfg)
     log: LogCfg = Field(default_factory=LogCfg)
+    support: SupportCfg = Field(default_factory=SupportCfg)
     request_timeout_seconds: float = 120.0
     first_token_timeout_seconds: float = 30.0
     # When every model answered "too many requests" and asked us to wait at most this
@@ -123,6 +138,11 @@ class Config(BaseModel):
             if p.name == provider and p.max_concurrent:
                 return max(1, p.max_concurrent)
         return 1 if local else 2
+
+    def support_path(self) -> str:
+        if self.support.path or self.log.path == ":memory:":
+            return self.support.path or ":memory:"
+        return str(Path(self.log.path).with_name("support.db"))
 
     def validate_tiers(self) -> None:
         bad = [t for t in self.tiers if t not in TIERS]

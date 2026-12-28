@@ -1,4 +1,4 @@
-"""Command line: serve, models, explain, keys, remote-models, lab."""
+"""Command line: serve, run, models, explain, keys, support-eval, lab and more."""
 
 from __future__ import annotations
 
@@ -127,6 +127,37 @@ def _cmd_orch_eval(args: argparse.Namespace) -> int:
         await client.aclose()
         path = orch_eval.write(results, Path(args.out), demo=args.demo)
         print(path.read_text(encoding="utf-8"))
+        return 0
+
+    return asyncio.run(go())
+
+
+def _cmd_support_eval(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from .support import evaluate as ev
+
+    async def go() -> int:
+        if args.demo:
+            from . import demo
+
+            demo.SPEED = dict.fromkeys(demo.SPEED, 0.0)  # nothing to wait for
+            demo.RATE_LIMIT_PER_10S = 0
+            cfg, client = demo.demo_config(), demo.demo_client()
+        else:
+            cfg, client = load_config(args.config), httpx.AsyncClient(timeout=180)
+        reg = Registry(cfg, client)
+        await reg.refresh()
+        questions = ev.load_questions(Path(args.questions))[: args.limit or None]
+        print(f"Asking {len(questions)} questions two ways...")
+        health = Health()
+        results = {
+            name: await ev.run(questions, reg, make_executor(client, health, cfg), cfg, health,
+                               strong_only=strong, parallel=args.parallel)
+            for name, strong in (("Small model first", False), ("Strong model only", True))
+        }
+        await client.aclose()
+        print(ev.write(results, Path(args.out), demo=args.demo).read_text(encoding="utf-8"))
         return 0
 
     return asyncio.run(go())
@@ -396,6 +427,14 @@ def main(argv: list[str] | None = None) -> int:
     oe.add_argument("--seed", type=int, default=0)
     oe.add_argument("--demo", action="store_true", help="use stand-in models")
     oe.set_defaults(fn=_cmd_orch_eval)
+
+    se = sub.add_parser("support-eval", help="measure the support agent on a question set")
+    se.add_argument("--questions", default="examples/support_questions.jsonl")
+    se.add_argument("--out", default="results/support")
+    se.add_argument("--limit", type=int, default=0, help="only the first N questions")
+    se.add_argument("--parallel", type=int, default=2, help="questions at the same time")
+    se.add_argument("--demo", action="store_true", help="use stand-in models")
+    se.set_defaults(fn=_cmd_support_eval)
 
     ck = sub.add_parser("check", help="send every model one tiny request to see what works")
     ck.add_argument("--demo", action="store_true", help="use stand-in models")

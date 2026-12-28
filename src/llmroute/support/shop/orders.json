@@ -1,0 +1,8 @@
+[
+  {"id": "TG-1001", "email": "maya@example.com", "status": "delivered", "days_since_delivery": 6, "total": 24.00, "items": ["Stoneware mug, moss"]},
+  {"id": "TG-1002", "email": "maya@example.com", "status": "shipped", "expected_in_days": 2, "total": 68.50, "items": ["Linen throw, oat"]},
+  {"id": "TG-1003", "email": "sam@example.com", "status": "delivered", "days_since_delivery": 47, "total": 32.00, "items": ["Oak serving board"]},
+  {"id": "TG-1004", "email": "sam@example.com", "status": "delivered", "days_since_delivery": 10, "total": 189.00, "items": ["Harbour table lamp"]},
+  {"id": "TG-1005", "email": "ines@example.com", "status": "processing", "total": 41.00, "items": ["Soy candle, cedar", "Soy candle, fig"]},
+  {"id": "TG-1006", "email": "ines@example.com", "status": "delivered", "days_since_delivery": 4, "total": 18.00, "final_sale": true, "items": ["Linen napkins, final sale"]}
+]

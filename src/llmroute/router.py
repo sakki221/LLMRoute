@@ -25,6 +25,19 @@ def estimate_cost(m: ModelInfo, f: Features, max_tokens: int | None) -> float:
     return (f.tokens * m.cost_in + out * m.cost_out) / 1_000_000
 
 
+def budget_problem(
+    m: ModelInfo, f: Features, prefs: Prefs, max_tokens: int | None
+) -> str | None:
+    """Why this model breaks the spending cap, or None when it fits (or there is no cap)."""
+    if prefs.max_cost_usd is None or m.local:
+        return None
+    if not m.cost_known:
+        return "no price set, so the spending cap cannot be checked"
+    if estimate_cost(m, f, max_tokens) > prefs.max_cost_usd:
+        return "over budget"
+    return None
+
+
 def hard_filter(
     models: list[ModelInfo],
     f: Features,
@@ -50,10 +63,8 @@ def hard_filter(
             drop("no tool support")
         elif not health.is_available(m.id):
             drop("recently failing")
-        elif (
-            prefs.max_cost_usd is not None and estimate_cost(m, f, max_tokens) > prefs.max_cost_usd
-        ):
-            drop("over budget")
+        elif why := budget_problem(m, f, prefs, max_tokens):
+            drop(why)
         else:
             keep.append(m)
     notes = [f"{n} excluded: {why}" for why, n in dropped.items()]

@@ -15,6 +15,9 @@ survey of existing routers) lives in the project's planning doc, written 2026-12
 | M5 Public v0.1: docs, Docker, demo | Not started |
 | Dashboard UI (overview, models, activity, try a prompt, settings) | Done |
 | Windows app (.exe built by GitHub Actions) | Built in CI; not yet tested on Windows by a person |
+| Support agent for a sample shop: chat, checks, refunds, inbox, 50-question evaluation ([SUPPORT.md](SUPPORT.md)) | Done, measured with one small local model; hosted models still to measure |
+| Support agent for any business: upload documents in the dashboard | Next |
+| Voice for the support agent | After that |
 | `/v1/embeddings`, `/v1/responses`, Anthropic-format input | Not started |
 
 ## Known gaps

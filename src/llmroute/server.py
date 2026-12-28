@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
 import os
 import time
 from collections.abc import AsyncIterator
@@ -11,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -23,14 +24,33 @@ from .health import Health
 from .models import Decision, NoRouteError, Prefs
 from .orchestrator import Orchestrator
 from .registry import Registry
-from .router import VIRTUAL_MODELS, route
+from .router import VIRTUAL_MODELS, budget_problem, route
 from .storage import DecisionLog
+from .support.agent import SupportAgent
+from .support.api import support_router
+from .support.store import SupportStore
 
 
 def _error(status: int, message: str, code: str = "router_error") -> JSONResponse:
     return JSONResponse(
         {"error": {"message": message, "type": code, "code": code}}, status_code=status
     )
+
+
+def trusted_host(host: str, allowed: list[str]) -> bool:
+    """Accept IP addresses, one-word names (localhost, a container) and configured names.
+
+    Any other name could be a website that points its own domain at 127.0.0.1.
+    """
+    name = host if host.startswith("[") else host.rsplit(":", 1)[0]
+    name = name.split("]")[0].lstrip("[").lower()
+    if name in {a.lower() for a in allowed} or (name and "." not in name and ":" not in name):
+        return True
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
 
 
 def create_app(
@@ -62,6 +82,9 @@ def create_app(
             log=DecisionLog(config.log.path),
             orchestrator=Orchestrator(registry, executor, config, health),
         )
+        state["support"] = SupportAgent(
+            registry, executor, config, health, SupportStore(config.support_path()), state["log"]
+        )
 
         async def refresher() -> None:
             while True:
@@ -74,6 +97,7 @@ def create_app(
         finally:
             task.cancel()
             state["log"].close()
+            state["support"].store.close()
             if client is None:
                 await http.aclose()
 
@@ -86,6 +110,25 @@ def create_app(
         want = os.environ.get(env)
         got = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
         return bool(want) and got == want
+
+    @app.middleware("http")
+    async def same_site_only(request: Request, call_next: Any) -> Any:
+        """Without an API key, only this computer's own pages and programs may call us.
+
+        Browsers let any website send requests to localhost, so a page you happen to visit
+        could otherwise spend your credits. Programs such as curl send no Origin header.
+        """
+        if not config.server.api_key_env:
+            host = request.headers.get("host", "")
+            if not trusted_host(host, config.server.allowed_hosts):
+                return _error(403, f"Host '{host}' is not allowed. Add it to "
+                                   "server.allowed_hosts in router.yaml.", "forbidden_host")
+            origin = request.headers.get("origin")
+            own = f"{request.url.scheme}://{host}"
+            if origin and origin != own and origin not in config.server.allowed_origins:
+                return _error(403, f"Requests from '{origin}' are not allowed. Add it to "
+                                   "server.allowed_origins in router.yaml.", "forbidden_origin")
+        return await call_next(request)
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
@@ -272,6 +315,8 @@ def create_app(
                     raise NoRouteError(
                         f"'{requested}' is hosted, but this request must stay on your machine."
                     )
+                if why := budget_problem(m, f, prefs, max_tokens):
+                    raise NoRouteError(f"'{requested}' was not used: {why}.")
                 decision = Decision(
                     [m], f.tier, f"explicit model {m.id}", f.private,
                     summary=f"You asked for {m.name} directly.",
@@ -316,6 +361,12 @@ def create_app(
                 result.stream, media_type="text/event-stream", headers=route_headers
             )
         return JSONResponse(result.body, headers=route_headers)
+
+    def require_key(request: Request) -> None:
+        if not authorized(request):
+            raise HTTPException(401, "Invalid API key.")
+
+    app.include_router(support_router(lambda: state["support"], require_key))
 
     # ----- tasks: split, route, run, merge -----
     @app.post("/router/tasks")
