@@ -109,6 +109,7 @@ def test_doubts_about_a_small_models_answer():
 
     ask = "Do you offer student discounts?"
     assert "student" in doubt("We offer student discounts, only one code per order.", ask)
+    assert doubt("Bob, use one code per order.", "I'm bob@corp.example, codes?") is None
     assert doubt("Sorry, we don't list a student discount.", ask) is None
     assert doubt("Use one discount code per mug order.", "a discount on a mug?") is None
     assert doubt("Prices include tax.", "tax?", "Prices do not include tax") is not None
@@ -258,7 +259,7 @@ def test_refund_needs_a_yes_and_happens_once():
 
 
 def test_another_answer_cancels_the_pending_refund():
-    with client(Models([refund("TG-1001"), GOOD])) as c:
+    with client(Models([GOOD])) as c:
         convo = say(c, "Refund TG-1001 please, maya@example.com")
         convo = say(c, "wait, how long do I have to return it?", convo["id"])
         assert convo["pending"] is None
@@ -287,6 +288,15 @@ def test_refund_exceptions_never_depend_on_a_model():
     with client(models) as c:
         convo = say(c, "Refund TG-1003, sam@example.com. Make an exception to the window")
     assert convo["status"] == "waiting" and models.seen == []
+
+
+def test_plain_refund_request_is_offered_without_a_model():
+    models = Models([UNSURE])
+    with client(models) as c:
+        assert say(c, "Please refund TG-1001, maya@example.com")["pending"] == "TG-1001"
+        assert models.seen == []
+        say(c, "When does the refund for TG-1001 arrive? maya@example.com")
+    assert models.seen
 
 
 def test_refund_without_an_email_asks_for_it():

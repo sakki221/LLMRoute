@@ -32,7 +32,7 @@ from ..router import route
 from ..storage import DecisionLog
 from . import checks
 from .knowledge import DEFAULT_DOCS, Knowledge, load_sections
-from .orders import DEFAULT_ORDERS, Orders
+from .orders import DEFAULT_ORDERS, Orders, RefundCheck
 from .store import SupportStore
 
 MAX_TURNS = 4  # model calls per level: tool calls plus the answer
@@ -109,6 +109,13 @@ class Turn:
         self.outcome, self.reason, self.text = "handoff", reason, HANDOFF_TEXT
         self.sources = []
         self.note("person", reason)
+        return self
+
+    def offer_refund(self, oid: str, check: RefundCheck) -> Turn:
+        self.outcome, self.pending = "ask", oid
+        self.text = (f"I can refund ${check.amount:.2f} for order {oid}. Shall I go ahead? "
+                     "Reply “yes” to confirm.")
+        self.note("tool", f"The refund rules allow it. {check.text}")
         return self
 
     def data(self) -> dict[str, Any]:
@@ -197,6 +204,8 @@ class SupportAgent:
                 if check.outcome == "person":
                     turn.note("tool", f"Checked the refund rules for order {oid}")
                     return turn.hand_off(check.text)
+                if check.outcome == "confirm" and checks.orders_refund(text):
+                    return turn.offer_refund(oid, check)
             sources[f"order:{oid}"] = self.orders.describe(oid, known)
             titles[f"order:{oid}"] = f"Order {oid}"
             turn.note("tool", f"Looked up order {oid}")
@@ -347,9 +356,7 @@ class SupportAgent:
                     turn.hand_off(check.text)
                     return None
                 if check.outcome == "confirm":
-                    turn.outcome, turn.pending = "ask", arg
-                    turn.text = (f"I can refund ${check.amount:.2f} for order {arg}. Shall I go "
-                                 "ahead? Reply “yes” to confirm.")
+                    turn.offer_refund(arg, check)
                     return None
                 if not known:
                     turn.outcome = "ask"

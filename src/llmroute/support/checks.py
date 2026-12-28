@@ -82,6 +82,12 @@ def wants_refund(text: str) -> bool:
     return bool(re.search(r"\b(refund(ed)?|money back|reimburse\w*)\b", text, re.I))
 
 
+def orders_refund(text: str) -> bool:
+    """A plain request such as "please refund TG-1001", not a question about a refund."""
+    return wants_refund(text) and not re.search(
+        r"\?|\b(when|where|how|why|status|already|not|don['’]?t)\b", text, re.I)
+
+
 def _flat(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9$%.]+", text.lower())).replace(". ", " ").strip(" .")
 
@@ -133,6 +139,8 @@ def doubt(
         return None
     if any(_NEGATIVE.search(quote) for _, quote in quotes):
         return "Its quote says “not”, but the answer does not."
+    question = Redactor().hide(question)  # an email address is not a topic
+    question = re.sub(r"\[[A-Z_]+_\d+\]", " ", question)
     known = set(words(" ".join(sources.values())))
     new = [w for w in dict.fromkeys(re.findall(r"[a-z]+", question.lower()))
            if any(x in set(words(answer)) - known and x not in vocabulary for x in words(w))]

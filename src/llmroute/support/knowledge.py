@@ -18,7 +18,8 @@ DEFAULT_DOCS = Path(__file__).parent / "shop" / "docs"
 _STOP = set(
     "a an and are as at be but by can could do does for from had has have how i if in is it its "
     "me my of on or our please so that the their them then there they this to us was we what "
-    "when where which who will with would you your some something any much many long".split()
+    "when where which who will with would you your some something any much "
+    "many long should must may might need want".split()
 )
 
 
