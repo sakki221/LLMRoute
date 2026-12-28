@@ -1,8 +1,8 @@
 import pickle
 
-import numpy as np
 import pytest
 
+np = pytest.importorskip("numpy")
 pd = pytest.importorskip("pandas")
 pytest.importorskip("sklearn")
 

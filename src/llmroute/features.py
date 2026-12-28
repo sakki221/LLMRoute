@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -31,13 +32,56 @@ _SECRETS = {
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     "aws key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "api key": re.compile(r"\b(sk|pk|rk)-[A-Za-z0-9_\-]{20,}\b"),
-    "github token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b"),
+    "github token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,})"),
+    "groq key": re.compile(r"\bgsk_[A-Za-z0-9]{20,}\b"),
+    "google key": re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"),
+    "slack token": re.compile(r"\bxox[abeoprs]-[A-Za-z0-9-]{10,}"),
 }
 _PII = {
     "email": re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),
-    "card number": re.compile(r"\b(?:\d[ -]?){13,16}\b"),
+    "card number": re.compile(r"\b[2-6](?:[ -]?\d){12,18}\b"),  # also checked with Luhn
     "us ssn": re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
 }
+
+
+def luhn_ok(number: str) -> bool:
+    """The checksum every real card number passes; most ids and timestamps do not."""
+    digits = [int(c) for c in number if c.isdigit()][::-1]
+    total = sum(digits[0::2]) + sum(sum(divmod(d * 2, 10)) for d in digits[1::2])
+    return total % 10 == 0
+
+
+def private_matches(text: str, triggers: set[str] | None = None) -> list[tuple[str, str]]:
+    """Every (kind, exact text) of secrets and personal data found in `text`."""
+    triggers = {"secrets", "pii"} if triggers is None else triggers
+    patterns = {**(_SECRETS if "secrets" in triggers else {}),
+                **(_PII if "pii" in triggers else {})}
+    return [
+        (kind, m.group(0))
+        for kind, rx in patterns.items()
+        for m in rx.finditer(text)
+        if kind != "card number" or luhn_ok(m.group(0))
+    ]
+
+
+def _strings(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        value = [*value.keys(), *value.values()]
+    return [s for v in value for s in _strings(v)] if isinstance(value, list) else []
+
+
+def _tool_call_text(message: dict[str, Any]) -> str:
+    """Tool call arguments travel to the model too, usually as a JSON string."""
+    out: list[str] = []
+    for s in _strings([message.get("tool_calls"), message.get("function_call")]):
+        try:  # decode, so an escaped newline cannot hide the start of a key
+            out += _strings(json.loads(s))
+        except ValueError:
+            pass
+        out.append(s)
+    return "\n".join(out)
 
 
 def message_text(content: Any) -> str:
@@ -74,10 +118,8 @@ def inspect_request(body: dict[str, Any], privacy_triggers: list[str] | None = N
     f.simple_hits = 1 if _SIMPLE.search(last_user) and len(last_user) < 160 else 0
 
     triggers = set(privacy_triggers if privacy_triggers is not None else ["secrets", "pii"])
-    if "secrets" in triggers:
-        f.private_reasons += [k for k, rx in _SECRETS.items() if rx.search(full)]
-    if "pii" in triggers:
-        f.private_reasons += [k for k, rx in _PII.items() if rx.search(full)]
+    calls = "\n".join(_tool_call_text(m) for m in messages if isinstance(m, dict))
+    f.private_reasons = [k for k, _ in private_matches(f"{full}\n{calls}", triggers)]
     f.private = bool(f.private_reasons)
 
     f.score, f.tier = score_difficulty(f, len(last_user))

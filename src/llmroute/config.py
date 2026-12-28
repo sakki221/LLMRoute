@@ -33,6 +33,9 @@ class ServerCfg(BaseModel):
     host: str = "127.0.0.1"  # local only by default
     port: int = 4000
     api_key_env: str | None = None  # if set, callers must send this key
+    # Without a key, other websites are refused. Name the ones you trust here.
+    allowed_hosts: list[str] = Field(default_factory=list)  # e.g. "llm.home.example"
+    allowed_origins: list[str] = Field(default_factory=list)  # e.g. "http://localhost:3000"
 
 
 class PrivacyCfg(BaseModel):

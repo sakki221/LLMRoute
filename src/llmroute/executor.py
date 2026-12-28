@@ -185,13 +185,16 @@ class Executor:
         fallbacks: int,
         start: float,
     ) -> Result:
+        # Ask for plain text, and decode anyway if the server compresses: the caller is not
+        # told about any compression, so it must never receive compressed bytes.
+        headers = {**headers, "Accept-Encoding": "identity"}
         req = self.client.build_request("POST", url, headers=headers, json=payload)
         resp = await self.client.send(req, stream=True)
         if resp.status_code >= 400:
             body = await resp.aread()
             await resp.aclose()
             raise UpstreamError(resp.status_code, body, dict(resp.headers))
-        it = resp.aiter_raw()
+        it = resp.aiter_bytes()
         try:
             first = await asyncio.wait_for(it.__anext__(), timeout=self.first_token_timeout)
         except StopAsyncIteration:

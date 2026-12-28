@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import time
 import uuid
@@ -23,11 +24,13 @@ from typing import Any
 
 from .config import Config
 from .executor import AllFailedError, Executor, UpstreamError
-from .features import inspect_request
+from .features import inspect_request, private_matches
 from .health import Health
 from .models import Decision, ModelInfo, NoRouteError, Prefs
 from .registry import Registry
 from .router import route
+
+log = logging.getLogger("llmroute.orchestrator")
 
 MAX_STEPS = 6
 
@@ -62,6 +65,7 @@ class Step:
     prompt: str
     depends_on: list[str] = field(default_factory=list)
     status: str = "pending"  # pending | running | done | failed
+    private: bool = False  # this step, or a result it uses, must stay on this computer
     model: str | None = None
     local: bool | None = None
     tier: str | None = None
@@ -155,14 +159,19 @@ def parse_plan(text: str, task: str) -> list[Step]:
         raw = data.get("steps") if isinstance(data, dict) else None
     except ValueError:
         raw = None
+    if not isinstance(raw, list):
+        raw = []
     seen: set[str] = set()
-    for i, item in enumerate(raw or []):
+    for i, item in enumerate(raw):
         if not isinstance(item, dict) or not str(item.get("prompt", "")).strip():
             continue
         sid = str(item.get("id") or f"s{i + 1}")
-        if sid in seen:
-            sid = f"s{i + 1}"
-        deps = [str(d) for d in item.get("depends_on") or [] if str(d) in seen]  # no cycles
+        n = i + 1
+        while sid in seen:
+            sid, n = f"s{n}", n + 1
+        wanted = item.get("depends_on")
+        wanted = wanted if isinstance(wanted, list) else [wanted]
+        deps = [str(d) for d in wanted if str(d) in seen]  # earlier steps only: no cycles
         steps.append(
             Step(
                 id=sid,
@@ -315,14 +324,22 @@ class Orchestrator:
         for q in run.listeners:
             q.put_nowait(event)
 
-    def _route(self, text: str, prefs: Prefs, run: TaskRun, tier: str | None = None) -> Decision:
+    def _holds_private(self, text: str) -> bool:
+        return bool(private_matches(text, set(self.config.privacy.local_only_if)))
+
+    def _route(
+        self, text: str, prefs: Prefs, run: TaskRun, tier: str | None = None,
+        private: bool = False,
+    ) -> Decision:
         f = inspect_request(
             {"messages": [{"role": "user", "content": text}]},
             self.config.privacy.local_only_if,
         )
-        if run.private:
+        if run.private or private:
             f.private = True
-            f.private_reasons = f.private_reasons or ["the task is private"]
+            f.private_reasons = f.private_reasons or [
+                "the task is private" if run.private else "it uses a private result"
+            ]
         if tier:  # planner and merger need a capable model whatever the text looks like
             f.tier = tier
         return route(f, prefs, self.registry, self.config, self.health)
@@ -382,6 +399,7 @@ class Orchestrator:
             for s in run.steps:
                 d = self._route(s.prompt, prefs, run)
                 decisions[s.id] = d
+                s.private = d.private
                 s.model, s.local = d.candidates[0].id, d.candidates[0].local
                 s.tier, s.summary = d.tier, d.summary
             run.status = "running"
@@ -402,6 +420,16 @@ class Orchestrator:
                 if context:
                     content += f"\n\nResults from earlier steps:\n{context}"
                 d = decisions[s.id]
+                if not s.private and any(by_id[x].private for x in s.depends_on):
+                    s.private = True  # privacy follows the result into every later step
+                    try:
+                        d = self._route(s.prompt, prefs, run, private=True)
+                    except NoRouteError as e:
+                        s.status, s.error = "failed", str(e)
+                        self._emit(run, "step_failed", step=s.id, error=str(e))
+                        done[s.id].set()
+                        return
+                    s.tier = d.tier
                 chosen = await self.pool.acquire(d.candidates)
                 s.model, s.local = chosen.id, chosen.local
                 s.summary = d.summary + spread_note(d.candidates[0], chosen, self.health)
@@ -415,6 +443,9 @@ class Orchestrator:
                     s.model, s.local, s.fallbacks = m.id, m.local, fb
                     s.output, s.tokens_in, s.tokens_out, s.latency_ms = text, tin, tout, ms
                     s.cost_usd = _cost(m, tin, tout)
+                    # A local model's result may hold private details its instructions did
+                    # not. (A hosted model's result has already been off this computer.)
+                    s.private = s.private or (m.local and self._holds_private(text))
                     s.status = "done"
                     self._emit(run, "step_done", step=s.id, model=m.id, local=m.local,
                                latency_ms=ms, tokens=tin + tout, cost_usd=s.cost_usd,
@@ -441,7 +472,8 @@ class Orchestrator:
                 failed = [s.title for s in run.steps if s.status == "failed"]
                 if failed:
                     results += f"\n\n(These steps failed and have no result: {', '.join(failed)})"
-                merger = self._route(run.task, prefs, run, tier="complex")
+                merger = self._route(run.task, prefs, run, tier="complex",
+                                     private=any(s.private for s in ok))
                 run.final = await self._stage(
                     run, run.merger, "merger", merger,
                     [{"role": "system", "content": MERGER_PROMPT},
@@ -450,6 +482,9 @@ class Orchestrator:
             run.status = "done"
         except (AllFailedError, UpstreamError, NoRouteError, RuntimeError) as e:
             run.status, run.error = "failed", str(e)
+        except Exception as e:  # a bug must show up as a failed task, never as a stuck one
+            log.exception("Task %s failed unexpectedly", run.id)
+            run.status, run.error = "failed", f"Unexpected error ({type(e).__name__}): {e}"
         finally:
             for stage in (run.planner, run.merger):
                 if stage.status == "running":

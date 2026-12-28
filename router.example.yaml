@@ -54,3 +54,6 @@ server:
   host: 127.0.0.1
   port: 4000
   # api_key_env: LLMROUTE_API_KEY   # require callers to send this key
+  # Without a key, requests from other websites are refused. Allow ones you trust:
+  # allowed_origins: ["http://localhost:3000"]
+  # allowed_hosts: ["llm.home.example"]

@@ -139,6 +139,10 @@ on RouterBench, so a learned router is the planned replacement.
   switch models.
 - **Subscriptions are not API keys.** Consumer plans such as ChatGPT Plus or Claude Pro cannot
   be used from third-party tools under their terms, so llmroute only supports API access.
+- **Other websites are refused.** Without `server.api_key_env`, llmroute only answers programs and
+  pages on this computer. Allow a browser app you trust with `server.allowed_origins`.
+- **The spending cap is per model call**, and needs prices: with a cap set, hosted models without
+  `cost_in` and `cost_out` are skipped.
 - **Local capability data is guessed from model names.** Declare a model in config to override.
 - Only `/v1/chat/completions` and `/v1/models` exist so far.
 
