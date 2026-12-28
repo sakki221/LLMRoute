@@ -25,7 +25,7 @@ _SERIOUS = re.compile(
     r"\b(lawyer|attorney|sue|suing|lawsuit|legal action|court|injur\w*|hospital|burn(ed|t) (me|my)"
     r"|electric shock|caught fire|allergic|fraud|stolen)\b", re.I,
 )
-# Our documents use this phrase wherever a person has to take over.
+# Sections of the documents that use this phrase are always handled by a person.
 PERSON_NEEDED = "person on our team"
 
 
@@ -73,6 +73,10 @@ def needs_person_now(text: str) -> str | None:
     if _WANTS_PERSON.search(text):
         return "The customer asked for a person."
     return None
+
+
+def wants_refund(text: str) -> bool:
+    return bool(re.search(r"\b(refund(ed)?|money back|reimburse\w*)\b", text, re.I))
 
 
 def _flat(text: str) -> str:

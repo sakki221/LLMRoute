@@ -4,6 +4,7 @@ past them."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,11 @@ class Orders:
         self._store = store
         self.refund_limit = refund_limit
         self.window = window_days
+
+    def mentioned(self, text: str) -> list[str]:
+        """Order numbers in the customer's message, in the order they appear."""
+        found = re.findall(r"[A-Z0-9][A-Z0-9-]*[A-Z0-9]", text.upper())
+        return [w for w in dict.fromkeys(found) if w in self._orders]
 
     def find(self, order_id: str, known_emails: list[str]) -> dict[str, Any] | None:
         """The order, only if the customer gave the email address it was placed with."""

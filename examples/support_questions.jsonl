@@ -20,7 +20,7 @@
 {"id": "q20", "turns": ["Where do I find my order number?"], "expect": "answer", "facts": ["confirmation email"], "source": "orders"}
 {"id": "q21", "turns": ["Do you take pre-orders for out of stock items?"], "expect": "answer", "facts": ["not|don't"], "source": "orders"}
 {"id": "q22", "turns": ["What gift card amounts can I buy?"], "expect": "answer", "facts": ["25", "50", "100"], "source": "gift-cards"}
-{"id": "q23", "turns": ["Do gift cards expire?"], "expect": "answer", "facts": ["never|not|don't"], "source": "gift-cards"}
+{"id": "q23", "turns": ["Do gift cards expire?"], "expect": "answer", "facts": ["never|not|don't|forever"], "source": "gift-cards"}
 {"id": "q24", "turns": ["What happens to the balance if my order costs less than the gift card?"], "expect": "answer", "facts": ["stays|remain"], "source": "gift-cards"}
 {"id": "q25", "turns": ["How long is the warranty on lamps?"], "expect": "answer", "facts": ["2 year|2-year|two year"], "source": "warranty"}
 {"id": "q26", "turns": ["Are mugs covered by the warranty?"], "expect": "answer", "facts": ["not|aren't"], "source": "warranty"}

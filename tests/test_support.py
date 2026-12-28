@@ -250,6 +250,30 @@ def test_refunds_outside_the_rules_go_to_a_person(oid, email, why):
     assert convo["status"] == "waiting" and why in convo["reason"]
 
 
+def test_named_orders_are_looked_up_without_asking_a_model():
+    status = answer("It is on its way.", "order:TG-1002", "shipped and on its way")
+    models = Models([status])
+    with client(models) as c:
+        assert last(say(c, "where's tg-1002? maya@example.com"))["data"]["outcome"] == "answer"
+    assert len(models.seen) == 1 and "Linen throw" in models.seen[0][1]
+
+
+def test_refund_exceptions_never_depend_on_a_model():
+    models = Models([GOOD])
+    with client(models) as c:
+        convo = say(c, "Refund TG-1003, sam@example.com. Make an exception to the window")
+    assert convo["status"] == "waiting" and models.seen == []
+
+
+def test_refund_without_an_email_asks_for_it():
+    with client(Models([refund("TG-1001")])) as c:
+        convo = say(c, "Refund TG-1001 please")
+        assert "email address" in last(convo)["text"]
+        assert "24" not in last(convo)["text"]
+        convo = say(c, "TG-1001, maya@example.com", convo["id"])
+        assert convo["pending"] == "TG-1001"
+
+
 # ----- inbox -----
 def test_person_replies_and_hands_back():
     models = Models([GOOD])

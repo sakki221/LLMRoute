@@ -185,6 +185,17 @@ class SupportAgent:
             found = list({s.id: s for s in both}.values())[:5]
         sources = {s.id: s.text for s in found}
         titles = {s.id: s.title for s in found}
+
+        # Orders the customer names are looked up here, not left to a model to remember.
+        for oid in self.orders.mentioned(text):
+            if checks.wants_refund(text):
+                check = self.orders.check_refund(oid, known)
+                if check.outcome == "person":
+                    turn.note("tool", f"Checked the refund rules for order {oid}")
+                    return turn.hand_off(check.text)
+            sources[f"order:{oid}"] = self.orders.describe(oid, known)
+            titles[f"order:{oid}"] = f"Order {oid}"
+            turn.note("tool", f"Looked up order {oid}")
         turn.note("search", f"Found {len(found)} sections" if found else "Found nothing relevant",
                   sources=list(titles.values()))
 
@@ -275,6 +286,8 @@ class SupportAgent:
                 turn.note("problem", f"The {level} model did not answer: {e}")
                 return "The AI models are not reachable right now."
             act = parse_action(raw)
+            arg = str((act or {}).get("order_id") or "").strip().upper()
+            key = f"order:{arg}"
             problem = None
             if act is None:
                 turn.note("check", "The reply was not in the agreed format.", ok=False)
@@ -283,7 +296,9 @@ class SupportAgent:
                 problem = self._check_answer(act, hide, turn, text, sources, titles)
                 if problem is None:
                     return None
-            if act is None or problem:
+            elif act["action"] == "lookup_order" and key in sources:
+                problem = f"Order {arg} is already in the sources."
+            if problem:
                 if not fixes_left:
                     return problem
                 fixes_left -= 1
@@ -293,7 +308,7 @@ class SupportAgent:
                         f"{REMINDER} If the sources do not say it, use handoff."}]
                 continue
             fix = []
-            kind, arg = act["action"], str(act.get("order_id") or "").strip().upper()
+            kind = act["action"]
 
             if kind == "ask":
                 question = hide.restore(str(act.get("question") or "")).strip()
@@ -312,9 +327,6 @@ class SupportAgent:
                 sources.update({s.id: s.text for s in new})
                 titles.update({s.id: s.title for s in new})
             elif kind == "lookup_order":
-                key = f"order:{arg}"
-                if key in sources:
-                    return "The model kept asking for the same order."
                 sources[key], titles[key] = self.orders.describe(arg, known), f"Order {arg}"
                 turn.note("tool", f"Looked up order {arg}")
             elif kind == "refund":
@@ -328,7 +340,10 @@ class SupportAgent:
                     turn.text = (f"I can refund ${check.amount:.2f} for order {arg}. Shall I go "
                                  "ahead? Reply “yes” to confirm.")
                     return None
-                key = f"order:{arg}"
+                if not known:
+                    turn.outcome = "ask"
+                    turn.text = "Happy to help. Which email address did you use for the order?"
+                    return None
                 if sources.get(key) == check.text:
                     return "The refund could not be matched to an order."
                 sources[key], titles[key] = check.text, f"Order {arg}"
@@ -348,7 +363,9 @@ class SupportAgent:
         quotes = [(str(q.get("source")), hide.restore(str(q.get("quote") or "")))
                   for q in (raw if isinstance(raw, list) else []) if isinstance(q, dict)]
         problem = checks.unsupported(answer, quotes, sources, text)
-        if problem is None and any(checks.PERSON_NEEDED in q.lower() for _, q in quotes):
+        if problem is None and any(
+            checks.PERSON_NEEDED in sources[s].lower() for s, _ in quotes
+        ):
             turn.note("check", "The documents say a person handles this.", ok=False)
             turn.hand_off("The shop's documents say a person handles this.")
             return None

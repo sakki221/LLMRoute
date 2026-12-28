@@ -105,8 +105,8 @@ def _support_reply(prompt: str, small: bool) -> dict[str, Any]:
     if order:
         oid = order.group(0).upper()
         if re.search(r"\brefund\b|money back", question, re.I):
-            seen = [s for s in sources if s[0] == f"order:{oid}"]
-            if not seen:
+            known = " ".join(text for sid, _title, text in sources if sid == f"order:{oid}")
+            if "refunded" not in known and "No order" not in known:
                 return {"action": "refund", "order_id": oid}
         for sid, _title, text in sources:
             if sid == f"order:{oid}":
